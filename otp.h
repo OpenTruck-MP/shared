@@ -195,7 +195,8 @@ struct welcome_body {    // WELCOME (header.player = your id)
 enum feature : uint32_t { FT_PROP_ACK = 1, FT_RECOVERY = 2 /* takes RECOVERY_SET */ };  // what this server can do that older ones can't
 struct info_req_body {   // INFO_REQ
     uint32_t token;      // echoed in INFO (match replies to queries)
-};
+};                       // then zeros up to INFO_REQ_SIZE
+constexpr int INFO_REQ_SIZE = 240;  // as big as the biggest INFO, so nobody can use a server to make a small packet bigger
 struct info_body {       // INFO, then char name[name_len] (UTF-8, 0..MAX_SERVER_NAME), then (newer servers) u8 games::id_t;
                          // none = ATS, then (newer servers) u8 info_flags, u8 server_mode, u8 desc_len, char description[desc_len]
                          // (UTF-8, 0..MAX_DESCRIPTION)

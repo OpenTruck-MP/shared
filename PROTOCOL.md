@@ -263,6 +263,8 @@ u8 reason, then for 4 and 5 newer: u8 length and text. 0 = left, 1 = timed out, 
 |---|---|---|
 | `token` | u32 | Anything, comes back in `INFO` |
 
+Fill it up with zeros to 240 bytes. A shorter request still works, but if you send more than ten in ten seconds the description is missing.
+
 ### 0x09 INFO (down)
 
 `info_body`, 9 bytes, then the name, then newer: u8 game, u8 `info_flags`, u8 `server_mode`, u8 length and the description
