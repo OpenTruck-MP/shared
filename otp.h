@@ -146,14 +146,22 @@ struct info_req_body {   // INFO_REQ
     uint32_t token;      // echoed in INFO (match replies to queries)
 };
 struct info_body {       // INFO, then char name[name_len] (UTF-8, 0..MAX_SERVER_NAME), then (newer servers) u8 games::id_t;
-                         // none = ATS, then (newer servers) u8 info_flags
+                         // none = ATS, then (newer servers) u8 info_flags, u8 server_mode, u8 desc_len, char description[desc_len]
+                         // (UTF-8, 0..MAX_DESCRIPTION)
     uint32_t token;
     uint16_t proto;      // server's protocol version (= VERSION to be joinable)
     uint8_t players, max_players;
     uint8_t name_len;
 };
-enum info_flags : uint8_t { IF_PASSWORD = 1 /* needs a password */ };
-constexpr int MAX_SERVER_NAME = 64;
+// What the server list shows about a server. The server fills these in from what it really does, so a tag is always true.
+enum info_flags : uint8_t {
+    IF_PASSWORD = 1,     // needs a password
+    IF_ALLOWLIST = 2,    // only players the host added
+    IF_TRAFFIC = 4,      // AI traffic (--traffic isn't off)
+    IF_PLUGINS = 8,      // sends client plugins, which ask before they run
+};
+enum server_mode : uint8_t { SM_NONE = 0, SM_FREEROAM = 1, SM_CONVOY = 2, SM_COMPANY = 3, SM_ROLEPLAY = 4 };  // the host's pick (--mode)
+constexpr int MAX_SERVER_NAME = 64, MAX_DESCRIPTION = 120;
 struct state_body {      // STATE, 73 bytes; + trailer_pose when flags & SF_TRAILER
     uint32_t time_ms;    // sender clock (interpolation timeline)
     uint8_t flags;
