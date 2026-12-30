@@ -54,7 +54,8 @@ enum type : uint8_t {
     TRAFFIC_LANE = 0x1d,   // owner->s, relayed: traffic_lane_head + count x traffic_lane_car (~2 Hz): where each car is on the road
     TRAFFIC_HANDOVER = 0x1e, // traffic_handover_body: s->B offer, B->s done (relayed to TC_SHARED clients, header.player = B) / refused
     TRAFFIC_TRAILERS = 0x1f, // owner->s, relayed to TC_SHARED clients: traffic_trailers_head + per car {u32 car, u8 n, n x traffic_trailer_pose}
-    // 0x20..: props (reserved by the props work)
+    PROP_ACK = 0x20,       // s->c: prop_ack_body: the answer to a create request that had a request id (FT_PROP_ACK). Again for a repeat
+    // 0x21..: props
     // 0x30..0x3f: jobs (docs/11 "Server jobs"). The server owns the list; clients put each job into their freight market.
     JOB_POST = 0x30,       // s->c: job_body, on post, to late joiners and every 10 s (clients ignore jobs they already have)
     JOB_REMOVE = 0x31,     // s->c: u32 job id (0 = all): stop tagging it (the offer itself stays in the market)
@@ -158,7 +159,8 @@ struct welcome_body {    // WELCOME (header.player = your id)
     uint16_t state_hz;
     uint16_t timeout_ms;
     uint8_t max_players;
-};
+};                       // then (newer servers) u32 features (FT_*)
+enum feature : uint32_t { FT_PROP_ACK = 1 };  // what this server can do that older ones can't
 struct info_req_body {   // INFO_REQ
     uint32_t token;      // echoed in INFO (match replies to queries)
 };
@@ -232,6 +234,11 @@ struct prop_body {       // PROP_SET, 62 bytes, then char path[path_len] (a mode
     uint64_t look, variant;  // SCS tokens (0 = "default")
     uint8_t flags;       // PF_*; unknown bits are cleared by the server
     uint8_t path_len;
+};                       // then prop_attach with PF_ATTACHED, then (c->s, id 0, FT_PROP_ACK) u32 request: any number but 0, the same in
+                         // each repeat and new for the next prop. The server makes one prop per number and answers with PROP_ACK
+struct prop_ack_body {   // PROP_ACK
+    uint32_t request;
+    uint32_t id;         // the new prop, 0 = refused
 };
 enum prop_flags : uint8_t {
     PF_ATTACHED = 1,     // a prop_attach follows the path; pos/q = its last world pose (fallback)
@@ -450,6 +457,7 @@ static_assert(sizeof(traffic_handover_body) == 11, "traffic_handover_body");
 static_assert(sizeof(traffic_trailers_head) == 5, "traffic_trailers_head");
 static_assert(sizeof(traffic_trailer_pose) == 20, "traffic_trailer_pose");
 static_assert(sizeof(prop_body) == 62, "prop_body");
+static_assert(sizeof(prop_ack_body) == 8, "prop_ack_body");
 static_assert(sizeof(header) == 12, "header");
 static_assert(sizeof(world_time_body) == 12, "world_time_body");
 static_assert(sizeof(weather_body) == 6, "weather_body");

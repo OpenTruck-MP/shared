@@ -149,6 +149,8 @@ do passwords.
 | `timeout_ms` | u16 | Silence after which you're gone |
 | `max_players` | u8 | |
 
+Then newer: u32 of what this server can do. 1 = `PROP_ACK`.
+
 ### 0x03 REFUSE (down)
 
 u8 reason, then newer: u8 length and a text for the player.
@@ -327,6 +329,9 @@ with the beacons, 6 = when those are off. The last four only do something on a v
 
 The host decides who may place props. If you may not, you get a chat line and the prop as it was.
 
+When you ask for a new one and `WELCOME` said 1, you can end the message with a u32 number of your own, not 0. Send the same again
+until `PROP_ACK` has it. You get one prop for it, however often it arrives. Use another number for the next prop.
+
 ### 0x15 PROP_REMOVE (both)
 
 `prop_remove_body`, 4 bytes
@@ -456,6 +461,15 @@ Where the cars are on the road, twice a second. Only when everyone shares traffi
 |---|---|---|
 | `pos` | i32[3] | Centimetres |
 | `q` | i16[4] | Times 32767 |
+
+### 0x20 PROP_ACK (down)
+
+`prop_ack_body`, 8 bytes
+
+| Field | Type | |
+|---|---|---|
+| `request` | u32 | Your number |
+| `id` | u32 | The new prop, 0 if it was refused |
 
 ### 0x30 JOB_POST (down)
 
