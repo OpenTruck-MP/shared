@@ -289,7 +289,8 @@ constexpr int MAX_PROPS = 256;  // PROP_LIST must fit one datagram
 // TRAFFIC_CREATE, then `count` x { u8 len; char path[len] } (/def/... .sii, the car's accessories), then (newer owners, older
 // receivers ignore it) the spawn spec: u8 len + chain (`traffic.magnum`), u8 len + trailer chain, u16 variant, u32 seed (docs/09),
 // then (newer owners, once the car's physics actor exists) i16 x 3: the car's +0x28 -> physics actor offset in its own frame, mm
-// (receivers put the netobj = actor pose there; docs/09 "Trailers on received cars", 17:55).
+// (receivers put the netobj = actor pose there; docs/09 "Trailers on received cars", 17:55), all 0 = not known yet,
+// then (newer owners, trailers with a load) u64: the cargo token the owner's game picked.
 struct traffic_create_body {
     uint32_t car;
     uint8_t type;        // the game's traffic type index (veh+0x70), informational
