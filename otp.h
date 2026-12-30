@@ -87,6 +87,8 @@ enum type : uint8_t {
                            // default. Older clients drop it.
     MAP_SHARE = 0x76,      // c->s, with every TRAFFIC_OWNER the client gets: u8 1 = show me on the public map (opentruck.xyz/map),
                            // 0 = don't. A client that never sent it isn't shown. Older servers ignore it.
+    RULES = 0x77,          // s->c: u8 count + count x rule_entry: game settings the server decides. The whole list, on join, on change and
+                           // every 5 s. A rule that isn't in it is the player's own setting (again). Skip unknown ones. Older clients drop it.
     // 0x80..0x8f: client plugins (docs/18 "Client plugins", Plugins-Plan.md phase 2). Only source travels, never bytecode.
     PLUGIN_MANIFEST = 0x80, // s->c: manifest_head + count x { manifest_entry, id, name, version }. On join, on change and
                             // every 5 s. count 0 = the server has none (unload them). Older clients drop it.
@@ -106,6 +108,19 @@ struct map_style_entry {   // MAP_STYLE: one player's dot on the world map / min
     uint16_t player;
     uint8_t flags;         // MS_*
     uint8_t rgb[3];        // R, G, B when MS_COLOR
+};
+#pragma pack(pop)
+enum rule_id : uint8_t {
+    RULE_FATIGUE = 1,          // 0 off, 1 on: getting tired and mandatory breaks
+    RULE_FINES = 2,            // 0 off, 1 on
+    RULE_FUEL = 3,             // 0 off, 1 on: fuel is used up
+    RULE_SPEED_LIMIT = 4,      // the truck's speed limiter: km/h, 0 = no limiter
+    RULE_TRAFFIC_DENSITY = 5,  // the game's own setting for how much AI traffic there is, 0..10
+};
+#pragma pack(push, 1)
+struct rule_entry {        // RULES
+    uint8_t id;            // rule_id
+    uint16_t value;
 };
 #pragma pack(pop)
 constexpr uint8_t MS_HIDDEN = 0x01, MS_COLOR = 0x02;  // hidden: no dot for this player; color: rgb instead of the default blue
@@ -161,6 +176,7 @@ enum info_flags : uint8_t {
     IF_ALLOWLIST = 2,    // only players the host added
     IF_TRAFFIC = 4,      // AI traffic (--traffic isn't off)
     IF_PLUGINS = 8,      // sends client plugins, which ask before they run
+    IF_FATIGUE = 16, IF_FINES = 32, IF_FUEL = 64, IF_SPEED_LIMIT = 128,  // RULES that are on. Not set = off, or up to the player
 };
 enum server_mode : uint8_t { SM_NONE = 0, SM_FREEROAM = 1, SM_CONVOY = 2, SM_COMPANY = 3, SM_ROLEPLAY = 4 };  // the host's pick (--mode)
 constexpr int MAX_SERVER_NAME = 64, MAX_DESCRIPTION = 120;
