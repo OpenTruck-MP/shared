@@ -551,6 +551,8 @@ Where the cars are on the road, twice a second. Only when everyone shares traffi
 | `car` | u32 | Their number for it |
 | `new_car` | u32 | Done: your number for it. Otherwise 0 |
 
+A repeated offer means your answer got lost: say done again with the same number if you took the car. Done can come more than once, too.
+
 ### 0x1F TRAFFIC_TRAILERS (up, passed on)
 
 `traffic_trailers_head`, 5 bytes, then per car: u32 car, u8 n (1 to 3), n times `traffic_trailer_pose`
@@ -834,7 +836,8 @@ The client plugins this server has. `manifest_head`, 5 bytes, then `count` times
 
 `perms`: 1 = ui, 2 = nametags, 4 = telemetry, 8 = world, 16 = input, 32 = net, 64 = storage, 128 = camera, 256 = fatigue.
 
-Ask the player before you run any of it. A bundle is `OTPB`, u8 1, u16 count, then per file u16 length and path, u32 size and the
+Ask the player before you run any of it, and remember the answer by the server's [key](#secure-login), not only its address. After the
+secure login nobody on the way can change this list, and the `sha256` in it covers the bundles. With the old login somebody could. A bundle is `OTPB`, u8 1, u16 count, then per file u16 length and path, u32 size and the
 file. They are Luau source, sorted by path.
 
 ### 0x81 PLUGIN_GET (up)
