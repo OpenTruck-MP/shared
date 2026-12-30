@@ -245,7 +245,7 @@ inline const char *acc_part(const uint8_t *body, int body_len, int *bad_entry) {
     otp::acc_head head;
     if (body_len < (int)sizeof head) return "short";
     memcpy(&head, body, sizeof head);
-    if (head.kind > 1) return "kind";
+    if (head.kind >= otp::ACC_KINDS) return "kind";
     if (!head.parts || head.part >= head.parts || head.parts > MAX_PARTS) return "part numbers";
     int at = sizeof head;
     for (int i = 0; i < head.count; i++) {

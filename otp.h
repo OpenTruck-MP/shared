@@ -180,7 +180,10 @@ enum refuse_reason : uint8_t { RF_VERSION = 1, RF_FULL = 2, RF_NAME = 3, RF_BANN
                                RF_PASSWORD = 7 /* none sent, wrong, or too many tries; only to clients that sent JF_PASSWORD */ };
 enum remove_reason : uint8_t { RM_LEFT = 0, RM_TIMEOUT = 1, RM_REPLACED = 2, RM_SHUTDOWN = 3, RM_KICKED = 4, RM_BANNED = 5 };
 constexpr uint32_t KICK_REJOIN_MS = 60000;  // a kicked client's JOINs (same nonce or address) are refused (RF_KICKED) this long
-enum state_flags : uint8_t { SF_PAUSED = 1, SF_TRAILER = 2, SF_VALID = 4, SF_EXTRAS = 8, SF_DRIVE = 16 };
+enum state_flags : uint8_t { SF_PAUSED = 1, SF_TRAILER = 2, SF_VALID = 4, SF_EXTRAS = 8, SF_DRIVE = 16,
+                             SF_MORE_TRAILERS = 32 /* only with SF_TRAILER: u8 count (1..MAX_MORE_TRAILERS) + trailer_pose each, after everything else */ };
+constexpr int MAX_MORE_TRAILERS = 2;  // behind the first: doubles and triples
+constexpr int ACC_KINDS = 2 + MAX_MORE_TRAILERS;
 enum horn_bits : uint8_t { HB_HORN = 1, HB_AIR_HORN = 2 };
 
 #pragma pack(push, 1)
@@ -204,7 +207,8 @@ struct welcome_body {    // WELCOME (header.player = your id)
     uint8_t max_players;
 };                       // then (newer servers) u32 features (FT_*)
 enum feature : uint32_t { FT_PROP_ACK = 1, FT_RECOVERY = 2 /* takes RECOVERY_SET */, FT_PING = 4 /* answers PING */,
-                          FT_DEVICE = 8 /* takes DEVICE, roles only count on PCs the host allowed */ };  // what this server can do that older ones can't
+                          FT_DEVICE = 8 /* takes DEVICE, roles only count on PCs the host allowed */,
+                          FT_TRAILERS = 16 /* takes ACCESSORIES of a second and third trailer */ };  // what this server can do that older ones can't
 struct ping_body {       // PING
     uint32_t time;       // the client's own clock, comes back in PONG
     uint16_t ms;         // what it measured last, NO_PING before the first answer
@@ -267,7 +271,7 @@ struct state_drive {     // 16 bytes, after the extras (if any) when flags & SF_
 };
 struct acc_head {        // ACCESSORIES, then `count` x { u8 len; char path[len] }
     uint32_t hash;
-    uint8_t kind;        // 0 truck, 1 trailer
+    uint8_t kind;        // 0 truck, 1 trailer, 2 and 3 the ones behind it (only to a server with FT_TRAILERS, others take it for a broken list)
     uint8_t part, parts; // chunking: part 0..parts-1, each <= MAX_PACKET
     uint8_t count;       // entries in this part
 };

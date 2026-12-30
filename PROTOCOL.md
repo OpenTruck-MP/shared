@@ -319,12 +319,14 @@ u8 count, then that many `ping_entry`, 4 bytes each. Comes every two seconds if 
 
 ### 0x10 STATE (up, passed on)
 
-`state_body`, 73 bytes, then `trailer_pose` with flag 2, `state_extras` with flag 8 and `state_drive` with flag 16, in that order
+`state_body`, 73 bytes, then `trailer_pose` with flag 2, `state_extras` with flag 8 and `state_drive` with flag 16, in that order.
+With flag 32 (only next to flag 2) a u8 count, 1 or 2, and a `trailer_pose` for each trailer behind the first one. Older programs stop
+reading before that. Ours doesn't send or draw those yet.
 
 | Field | Type | |
 |---|---|---|
 | `time_ms` | u32 | Your clock. Others use it to space your positions, it doesn't have to match anything |
-| `flags` | u8 | 1 = paused, 2 = has a trailer, 4 = the position is valid, 8 = extras, 16 = drive |
+| `flags` | u8 | 1 = paused, 2 = has a trailer, 4 = the position is valid, 8 = extras, 16 = drive, 32 = more trailers |
 | `pos` | f64[3] | |
 | `q` | f32[4] | |
 | `vel` | f32[3] | Metres per second, world directions |
@@ -368,7 +370,7 @@ What a truck or trailer is made of. `acc_head`, 8 bytes, then `count` times u8 l
 | Field | Type | |
 |---|---|---|
 | `hash` | u32 | Has to change when the list changes. We use FNV-1a |
-| `kind` | u8 | 0 = truck, 1 = trailer |
+| `kind` | u8 | 0 = truck, 1 = trailer, 2 and 3 = the trailers behind it. Send 2 and 3 only when `WELCOME` has flag 16 |
 | `part` | u8 | A long list is split over several packets, this is part 0, 1, ... |
 | `parts` | u8 | How many there are, up to 32 |
 | `count` | u8 | Texts in this packet |
