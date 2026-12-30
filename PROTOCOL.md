@@ -122,7 +122,7 @@ sign everything that was said, and after that every packet has a tag.
 2. `SECURE_RETRY` brings a cookie. Send the same `JOIN` again with it.
 3. `SECURE_HELLO` brings the server's X25519 key, its lasting key and its signature. Check the signature. If you know this server from
    before, check that the lasting key is still the same, and stop if it isn't.
-4. Send `SECURE_AUTH`. If nothing comes back, send the same bytes again.
+4. Send `SECURE_AUTH`. If no `WELCOME` comes back, send the same bytes again, always without a tag, even if you could already open other packets.
 5. `WELCOME` comes sealed, like everything after it, and everything you send has to be sealed too. Now remember the server's key.
 
 An older server doesn't know the flag and answers with a plain `WELCOME`. Take that only from a server that never did a secure login
