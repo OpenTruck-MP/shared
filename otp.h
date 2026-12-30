@@ -85,6 +85,8 @@ enum type : uint8_t {
     MAP_STYLE = 0x75,      // s->c: u8 count + count x map_style_entry: players whose map dot isn't the default (a plugin's
                            // p:setMapColor / p:setMapHidden). The whole list, on change, on join and every 5 s; count 0 = all
                            // default. Older clients drop it.
+    MAP_SHARE = 0x76,      // c->s, with every TRAFFIC_OWNER the client gets: u8 1 = show me on the public map (opentruck.xyz/map),
+                           // 0 = don't. A client that never sent it isn't shown. Older servers ignore it.
     // 0x80..0x8f: client plugins (docs/18 "Client plugins", Plugins-Plan.md phase 2). Only source travels, never bytecode.
     PLUGIN_MANIFEST = 0x80, // s->c: manifest_head + count x { manifest_entry, id, name, version }. On join, on change and
                             // every 5 s. count 0 = the server has none (unload them). Older clients drop it.
