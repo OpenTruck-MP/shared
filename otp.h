@@ -80,6 +80,9 @@ enum type : uint8_t {
     RECOVERY_SET = 0x47,   // c->s: recovery_set_body (recovery.h): the player's recovery key vouches for the key they logged in with. Only
                            // after a secure login on a server with FT_RECOVERY. Resent until RECOVERY_STATE
     RECOVERY_STATE = 0x48, // s->c: u8 recovery_state, the answer
+    DEVICE = 0x49,         // c->s: device_body (device.h): this PC's key. Only after a secure login on a server with FT_DEVICE. Resent until
+                           // DEVICE_STATE
+    DEVICE_STATE = 0x4A,   // s->c: u8 device_state, the answer. Again when it changes
     PLAYER_ROLE = 0x42,    // s->c: header.player = who; role_body + role name. On join, on change, to late joiners, every 10 s
     // 0x50..0x5f: client management (docs/04 "Client update").
     CLIENT_UPDATE = 0x50,  // s->c (admin `update` command, sent 3x): check the update site now and install what is published,
@@ -200,7 +203,8 @@ struct welcome_body {    // WELCOME (header.player = your id)
     uint16_t timeout_ms;
     uint8_t max_players;
 };                       // then (newer servers) u32 features (FT_*)
-enum feature : uint32_t { FT_PROP_ACK = 1, FT_RECOVERY = 2 /* takes RECOVERY_SET */, FT_PING = 4 /* answers PING */ };  // what this server can do that older ones can't
+enum feature : uint32_t { FT_PROP_ACK = 1, FT_RECOVERY = 2 /* takes RECOVERY_SET */, FT_PING = 4 /* answers PING */,
+                          FT_DEVICE = 8 /* takes DEVICE, roles only count on PCs the host allowed */ };  // what this server can do that older ones can't
 struct ping_body {       // PING
     uint32_t time;       // the client's own clock, comes back in PONG
     uint16_t ms;         // what it measured last, NO_PING before the first answer
@@ -364,6 +368,11 @@ struct recovery_set_body {  // RECOVERY_SET
 enum recovery_state : uint8_t { RS_OK = 1 /* this is the player's recovery key here */, RS_OTHER = 2 /* the player has another one here */,
                                 RS_MOVED = 3 /* your player key took over that account: join again */,
                                 RS_HOST = 4 /* the host has to allow it */, RS_TIME = 5 /* older than the last one, or from the future */ };
+struct device_body {        // DEVICE
+    uint8_t key[AUTH_KEY_SIZE];   // another one for every server
+    uint8_t sig[AUTH_SIG_SIZE];   // over the transcript of the login (device.h)
+};
+enum device_state : uint8_t { DS_NO_ROLE = 1 /* you have no role here */, DS_OK = 2 /* your role counts on this PC */, DS_WAITING = 3 /* the host has to allow this PC */ };
 struct split_head {         // SPLIT, then the bytes of the packet (with its header, without a seal)
     uint32_t id;            // the same in every part, another one for every packet
     uint8_t part, parts;    // part 0..parts-1, parts <= MAX_SPLIT
@@ -537,6 +546,7 @@ static_assert(sizeof(secure_join) == 48, "secure_join");
 static_assert(sizeof(secure_hello_body) == 149, "secure_hello_body");
 static_assert(sizeof(secure_identity) == 128, "secure_identity");
 static_assert(sizeof(recovery_set_body) == 104, "recovery_set_body");
+static_assert(sizeof(device_body) == 96, "device_body");
 static_assert(sizeof(split_head) == 6, "split_head");
 static_assert(sizeof(role_body) == 9, "role_body");
 static_assert(sizeof(traffic_create_body) == 6, "traffic_create_body");

@@ -177,6 +177,19 @@ could have been the first to send one. If two different ones come in that time, 
 
 For everyone else the key id of an account stays the first one.
 
+### Device key
+
+A role is only as safe as the player key, and that's a file people can copy. With `--staff-devices on` a role counts for nothing until the
+host allowed the PC. Such a server has flag 8 in `WELCOME`. The device key is an EdDSA key pair that a client makes once per PC and
+never exports:
+
+- **Secret**: 32 random bytes, kept like the player key but not in its backup.
+- **Seed** of the key for a server: BLAKE2b with 32 bytes as the result and the secret as its key, over `opentruck-device-key-v1` NUL and
+  the server's public key. So two servers can't tell that you are on the same PC.
+- **Signature**: over `opentruck-device-v1` NUL and the 64 byte transcript of the [secure login](#secure-login).
+
+Send `DEVICE` after every secure login there. Without it you can play, only your role doesn't count.
+
 ### Passwords
 
 A server with a password sets flag 1 in `INFO`. To join it:
@@ -682,6 +695,21 @@ Send it again until you get `RECOVERY_STATE`. The server answers at most twice a
 
 u8 state. 1 = this is your recovery key here, 2 = you have another one here, 3 = your key has the account now, join again, 4 = the host has
 to allow it, 5 = older than the last statement, or more than a day in the future.
+
+### 0x49 DEVICE (up)
+
+`device_body`, 96 bytes. See [Device key](#device-key).
+
+| Field | Type | |
+|---|---|---|
+| `key` | u8[32] | The public one, for this server |
+| `sig` | u8[64] | |
+
+Send it again until you get `DEVICE_STATE`. The server answers at most twice a second.
+
+### 0x4A DEVICE_STATE (down)
+
+u8 state. 1 = you have no role here, 2 = your role counts, 3 = the host has to allow this PC first. Again when it changes.
 
 ### 0x50 CLIENT_UPDATE (down)
 
