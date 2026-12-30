@@ -106,6 +106,7 @@ enum type : uint8_t {
                            // 0 = don't. A client that never sent it isn't shown. Older servers ignore it.
     RULES = 0x77,          // s->c: u8 count + count x rule_entry: game settings the server decides. The whole list, on join, on change and
                            // every 5 s. A rule that isn't in it is the player's own setting (again). Skip unknown ones. Older clients drop it.
+    MAP_STYLE_MORE = 0x79, // s->c, after MAP_STYLE when it's full: the same, the players that had no room in it
     ZONES = 0x78,          // s->c: zones_head + count x { u8 size, zone_entry, name, corners x { f32 x, f32 z } }: the host's zones, for the maps.
                            // In pages: a list counts once all pages of its version are here. All of them on join and on a change, then
                            // one page now and then. A server that never had a zone sends nothing. Older clients drop it.

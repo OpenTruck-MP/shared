@@ -792,6 +792,11 @@ change.
 | `id` | u8 | 1 = fatigue, 2 = fines, 3 = fuel (0 or 1 each), 4 = speed limiter in km/h, 0 = off, 5 = traffic amount, 0 to 10, 6 = speed limit where you are now, 20 to 200 km/h. The lowest limit counts |
 | `value` | u16 | |
 
+### 0x79 MAP_STYLE_MORE (down)
+
+The same as `MAP_STYLE`, right after it when more than 194 players have a style: the rest of them. A `MAP_STYLE` with fewer than 194 means
+there's no rest anymore.
+
 ### 0x78 ZONES (down)
 
 The host's zones, to draw them on the map. `zones_head`, 7 bytes, then `count` zones. The list comes in pages, and a new one counts
