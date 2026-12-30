@@ -599,6 +599,11 @@ A repeated offer means your answer got lost: say done again with the same number
 
 u32 job id, 0 = all.
 
+### 0x32 JOB_LIST (down)
+
+u16 count, then a u32 id for each job you can have, together with the repeat every 10 seconds. A job of yours that's missing in two
+lists in a row is gone, you missed the `JOB_REMOVE`. A server with more than 291 jobs doesn't send it.
+
 ### 0x40 AUTH_CHALLENGE (down)
 
 32 random bytes, then with a password: the 16 byte salt. Sent again until your proof arrives. See [Player keys](#player-keys).

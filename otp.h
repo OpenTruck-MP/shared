@@ -64,6 +64,8 @@ enum type : uint8_t {
     // 0x21..: props
     // 0x30..0x3f: jobs (docs/11 "Server jobs"). The server owns the list; clients put each job into their freight market.
     JOB_POST = 0x30,       // s->c: job_body, on post, to late joiners and every 10 s (clients ignore jobs they already have)
+    JOB_LIST = 0x32,       // s->c, with the 10 s repeat: u16 count + count x u32 id: all jobs this player has. A tagged one that's missing in two
+                           // lists in a row is gone, its JOB_REMOVE got lost. Not sent with more than MAX_JOB_LIST
     JOB_REMOVE = 0x31,     // s->c: u32 job id (0 = all): stop tagging it (the offer itself stays in the market)
     // 0x40..0x4f: player keys and roles (docs/04 "Player keys and roles").
     AUTH_CHALLENGE = 0x40, // s->c: u8 challenge[AUTH_CHALLENGE_SIZE], right after WELCOME (and again until AUTH_PROOF arrives). A server
@@ -162,6 +164,7 @@ struct rule_entry {        // RULES
 constexpr uint8_t MS_HIDDEN = 0x01, MS_COLOR = 0x02;  // hidden: no dot for this player; color: rgb instead of the default blue
 constexpr uint32_t MAP_RGB_DEFAULT = 0x2f80ff;      // the blue everyone's dot has without MS_COLOR
 constexpr int MAX_MAP_STYLES = (MAX_PACKET - HEADER_SIZE - 1) / (int)sizeof(map_style_entry);  // 197
+constexpr int MAX_JOB_LIST = (MAX_BODY - 2) / 4;
 constexpr int SEND_MAP_STYLES = (MAX_BODY - 1) / (int)sizeof(map_style_entry);  // 194: what we put into one, see MAX_BODY
 constexpr int MAX_CHAT = 200;  // bytes of UTF-8 text in one chat line
 constexpr int MAX_BUILD_ID = 95;
