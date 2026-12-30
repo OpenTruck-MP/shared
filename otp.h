@@ -211,7 +211,7 @@ struct info_req_body {   // INFO_REQ
 constexpr int INFO_REQ_SIZE = 240;  // as big as the biggest INFO, so nobody can use a server to make a small packet bigger
 struct info_body {       // INFO, then char name[name_len] (UTF-8, 0..MAX_SERVER_NAME), then (newer servers) u8 games::id_t;
                          // none = ATS, then (newer servers) u8 info_flags, u8 server_mode, u8 desc_len, char description[desc_len]
-                         // (UTF-8, 0..MAX_DESCRIPTION)
+                         // (UTF-8, 0..MAX_DESCRIPTION), then (newer servers) u32 info_more
     uint32_t token;
     uint16_t proto;      // server's protocol version (= VERSION to be joinable)
     uint8_t players, max_players;
@@ -223,7 +223,12 @@ enum info_flags : uint8_t {
     IF_ALLOWLIST = 2,    // only players the host added
     IF_TRAFFIC = 4,      // AI traffic (--traffic isn't off)
     IF_PLUGINS = 8,      // sends client plugins, which ask before they run
+    // full: the next ones go into info_more
     IF_FATIGUE = 16, IF_FINES = 32, IF_FUEL = 64, IF_SPEED_LIMIT = 128,  // RULES that are on. Not set = off, or up to the player
+};
+enum info_more : uint32_t {
+    IM_SECURE = 1,       // has the secure login
+    IM_SECURE_ONLY = 2,  // takes no other (--auth secure)
 };
 enum server_mode : uint8_t { SM_NONE = 0, SM_FREEROAM = 1, SM_CONVOY = 2, SM_COMPANY = 3, SM_ROLEPLAY = 4 };  // the host's pick (--mode)
 constexpr int MAX_SERVER_NAME = 64, MAX_DESCRIPTION = 120;

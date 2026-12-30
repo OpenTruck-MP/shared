@@ -267,7 +267,8 @@ Fill it up with zeros to 240 bytes. A shorter request still works, but if you se
 
 ### 0x09 INFO (down)
 
-`info_body`, 9 bytes, then the name, then newer: u8 game, u8 `info_flags`, u8 `server_mode`, u8 length and the description
+`info_body`, 9 bytes, then the name, then newer: u8 game, u8 `info_flags`, u8 `server_mode`, u8 length and the
+description, then newer: u32 `info_more`
 
 | Field | Type | |
 |---|---|---|
@@ -279,6 +280,7 @@ Fill it up with zeros to 240 bytes. A shorter request still works, but if you se
 
 `info_flags`: 1 = password, 2 = allowlist, 4 = AI traffic, 8 = sends client plugins, 16 = fatigue, 32 = fines, 64 = fuel, 128 =
 speed limiter. `server_mode`, picked by the host: 0 = none, 1 = freeroam, 2 = convoy, 3 = company, 4 = roleplay.
+`info_more`: 1 = has the [secure login](#secure-login), 2 = takes no other.
 
 ### 0x0A PING (up)
 
