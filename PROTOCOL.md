@@ -92,7 +92,8 @@ print(body[9:9 + name_len].decode(), f"{players}/{slots}")
    seconds of silence.
 6. Send `LEAVE` when you go. If you just stop, the others see you for another 5 seconds.
 
-If the server goes quiet, join again with the same `nonce`. If it still knows you, you keep your id, even from a new address.
+If the server goes quiet, join again with the same `nonce`. If it still knows you, you keep your id. From a new address you also
+have to answer a new `AUTH_CHALLENGE` with the same key. Until then the server keeps talking to the old one.
 
 You don't have to send `STATE`. Without it you're on the player list and in chat, but nobody sees a truck.
 
