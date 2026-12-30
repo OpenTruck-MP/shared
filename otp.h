@@ -1,4 +1,4 @@
-// opentruck protocol (OTP) v1: shared by the client core and server/. Spec: docs/04-our-protocol.md.
+// opentruck protocol (OTP) v1: shared by the client core and server/. Spec: PROTOCOL.md.
 // UDP, little-endian, packed. Header-only, no Winsock dependency (byte buffers in, byte buffers out).
 #pragma once
 #include <stdint.h>

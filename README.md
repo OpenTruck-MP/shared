@@ -5,6 +5,7 @@ The files the [client](https://github.com/OpenTruck-MP/client) and [server](http
 ## What's in it
 
 - `otp.h`: the network protocol
+- `PROTOCOL.md`: the same in words, enough to write your own client or bot
 - `otvalid.h`: the checks on what players send
 - `games.h`: what's different between ATS and ETS2
 - `hex.h`: hex helpers
@@ -17,7 +18,7 @@ The website's `check-docs` script also reads `otp.h`.
 
 ## Changing something
 
-A change to `otp.h` can break the client, the server or both. Build both before you send it.
+A change to `otp.h` can break the client, the server or both. Build both before you send it, change `PROTOCOL.md` too and run `python tools/check_protocol.py`.
 
 ## License
 
