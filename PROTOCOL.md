@@ -717,6 +717,34 @@ change.
 | `id` | u8 | 1 = fatigue, 2 = fines, 3 = fuel (0 or 1 each), 4 = speed limiter in km/h, 0 = off, 5 = traffic amount, 0 to 10 |
 | `value` | u16 | |
 
+### 0x78 ZONES (down)
+
+The host's zones, to draw them on the map. `zones_head`, 7 bytes, then `count` zones. The list comes in pages, and a new one counts
+once you have all pages of its `version`. You get all of them when you join and on a change, then one page every few seconds.
+
+`zones_head`, 7 bytes
+
+| Field | Type | |
+|---|---|---|
+| `version` | u32 | Changes with the list |
+| `page` | u8 | From 0 to `pages` - 1 |
+| `pages` | u8 | |
+| `count` | u8 | Zones in this page |
+
+Each zone is a u8 `size`, then `zone_entry`, its name, and `corners` times f32 x and f32 z. `size` counts everything after
+itself. Use it to get to the next zone, later versions can put more at the end.
+
+`zone_entry`, 15 bytes
+
+| Field | Type | |
+|---|---|---|
+| `flags` | u8 | 1 = players in it drive through each other |
+| `name_len` | u8 | Up to 24 |
+| `corners` | u8 | 0 = a circle, or 3 to 24 |
+| `x` | f32 | Middle of the circle, or of one around all corners |
+| `z` | f32 | |
+| `r` | f32 | Its radius in metres |
+
 ### 0x80 PLUGIN_MANIFEST (down)
 
 The client plugins this server has. `manifest_head`, 5 bytes, then `count` times `manifest_entry` with its three texts

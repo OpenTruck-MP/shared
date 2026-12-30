@@ -98,6 +98,9 @@ enum type : uint8_t {
                            // 0 = don't. A client that never sent it isn't shown. Older servers ignore it.
     RULES = 0x77,          // s->c: u8 count + count x rule_entry: game settings the server decides. The whole list, on join, on change and
                            // every 5 s. A rule that isn't in it is the player's own setting (again). Skip unknown ones. Older clients drop it.
+    ZONES = 0x78,          // s->c: zones_head + count x { u8 size, zone_entry, name, corners x { f32 x, f32 z } }: the host's zones, for the maps.
+                           // In pages: a list counts once all pages of its version are here. All of them on join and on a change, then
+                           // one page now and then. A server that never had a zone sends nothing. Older clients drop it.
     // 0x80..0x8f: client plugins (docs/18 "Client plugins", Plugins-Plan.md phase 2). Only source travels, never bytecode.
     PLUGIN_MANIFEST = 0x80, // s->c: manifest_head + count x { manifest_entry, id, name, version }. On join, on change and
                             // every 5 s. count 0 = the server has none (unload them). Older clients drop it.
@@ -107,6 +110,22 @@ enum type : uint8_t {
                             // common/plugin_msg.h (u8 id_len, id, u32 stream, u32 mid, u16 len, value). Resent until acked
     PLUGIN_ACK = 0x84,      // both ways: u8 id_len, id, u32 stream, u32 mid of a PLUGIN_MSG the other side took
 };
+#pragma pack(push, 1)
+struct zones_head {        // ZONES
+    uint32_t version;      // changes with the list
+    uint8_t page, pages;   // page 0..pages-1
+    uint8_t count;         // zones in this page, 0 only when there are none
+};
+struct zone_entry {        // `size` in front of it counts everything after itself, so a newer server can put more at the end
+    uint8_t flags;         // ZF_*
+    uint8_t name_len;      // <= MAX_ZONE_NAME
+    uint8_t corners;       // 0 = a circle, else 3..MAX_ZONE_CORNERS, in order
+    float x, z, r;         // the circle, or one around all corners
+};
+#pragma pack(pop)
+constexpr uint8_t ZF_GHOST = 0x01;  // players in it drive through each other
+constexpr int MAX_ZONES = 200, MAX_ZONE_NAME = 24, MAX_ZONE_CORNERS = 24;
+static_assert(sizeof(zone_entry) + MAX_ZONE_NAME + MAX_ZONE_CORNERS * 8 <= 255, "a zone's size must fit u8");
 struct ghost_head {        // GHOST
     uint8_t owned;         // 0 = no server policy (the ids are ignored), 1 = the server's list rules
     uint8_t count;         // <= MAX_GHOSTS player ids follow
