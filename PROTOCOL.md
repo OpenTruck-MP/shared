@@ -775,13 +775,14 @@ once you have all pages of its `version`. You get all of them when you join and 
 Each zone is a u8 `size`, then `zone_entry`, its name, and `corners` times f32 x and f32 z. `size` counts everything after
 itself. Use it to get to the next zone, later versions can put more at the end.
 
-`zone_entry`, 15 bytes
+`zone_entry`, 16 bytes
 
 | Field | Type | |
 |---|---|---|
 | `flags` | u8 | 1 = players in it drive through each other |
 | `name_len` | u8 | Up to 24 |
 | `corners` | u8 | 0 = a circle, or 3 to 24 |
+| `limit_kmh` | u8 | Speed limit in it, 20 to 200 km/h, 0 = none. The lowest one counts, also against the limit in [RULES](#0x77-rules-down) |
 | `x` | f32 | Middle of the circle, or of one around all corners |
 | `z` | f32 | |
 | `r` | f32 | Its radius in metres |

@@ -123,6 +123,7 @@ struct zone_entry {        // `size` in front of it counts everything after itse
     uint8_t flags;         // ZF_*
     uint8_t name_len;      // <= MAX_ZONE_NAME
     uint8_t corners;       // 0 = a circle, else 3..MAX_ZONE_CORNERS, in order
+    uint8_t limit_kmh;     // speed limit in it, 20..200, 0 = none. In more than one zone the lowest counts, also against RULE_SPEED_LIMIT
     float x, z, r;         // the circle, or one around all corners
 };
 #pragma pack(pop)
