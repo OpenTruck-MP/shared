@@ -30,6 +30,9 @@ enum type : uint8_t {
     PLAYER_REMOVE = 0x07,  // s->c
     INFO_REQ = 0x08,       // anyone->s, no join needed: info_req_body
     INFO = 0x09,           // s->asker: info_body + name
+    PING = 0x0A,           // c->s, every 2 s on a server with FT_PING: ping_body
+    PONG = 0x0B,           // s->c: u32 time, from that PING
+    PINGS = 0x0C,          // s->c, every 2 s to clients that send PING: u8 count + count x ping_entry, everyone who has one
     STATE = 0x10,          // c->s, relayed s->c
     ACCESSORIES = 0x11,    // c->s, relayed s->c (and replayed to late joiners)
     WORLD_TIME = 0x12,     // s->c: the shared time of day (on join + every 5 s); c->s: own clock report (adopted only
@@ -192,7 +195,15 @@ struct welcome_body {    // WELCOME (header.player = your id)
     uint16_t timeout_ms;
     uint8_t max_players;
 };                       // then (newer servers) u32 features (FT_*)
-enum feature : uint32_t { FT_PROP_ACK = 1, FT_RECOVERY = 2 /* takes RECOVERY_SET */ };  // what this server can do that older ones can't
+enum feature : uint32_t { FT_PROP_ACK = 1, FT_RECOVERY = 2 /* takes RECOVERY_SET */, FT_PING = 4 /* answers PING */ };  // what this server can do that older ones can't
+struct ping_body {       // PING
+    uint32_t time;       // the client's own clock, comes back in PONG
+    uint16_t ms;         // what it measured last, NO_PING before the first answer
+};
+struct ping_entry {      // PINGS
+    uint16_t player, ms;
+};
+constexpr uint16_t NO_PING = 0xffff;
 struct info_req_body {   // INFO_REQ
     uint32_t token;      // echoed in INFO (match replies to queries)
 };                       // then zeros up to INFO_REQ_SIZE
@@ -544,6 +555,9 @@ static_assert(sizeof(state_drive) == 16, "state_drive");
 static_assert(sizeof(prop_attach) == 32, "prop_attach");
 static_assert(sizeof(prop_remove_body) == 4, "prop_remove_body");
 static_assert(sizeof(layout_body) == 2, "layout_body");
+static_assert(sizeof(ping_body) == 6, "ping_body");
+static_assert(sizeof(ping_entry) == 4, "ping_entry");
+static_assert(1 + 255 * sizeof(ping_entry) <= MAX_BODY, "PINGS with everyone");
 static_assert(sizeof(info_req_body) == 4, "info_req_body");
 static_assert(sizeof(raycast_body) == 32, "raycast_body");
 static_assert(sizeof(raycast_hit_body) == 25, "raycast_hit_body");

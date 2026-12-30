@@ -229,7 +229,7 @@ do passwords, 2 = [secure login](#secure-login).
 | `timeout_ms` | u16 | Silence after which you're gone |
 | `max_players` | u8 | |
 
-Then newer: u32 of what this server can do. 1 = `PROP_ACK`, 2 = `RECOVERY_SET`.
+Then newer: u32 of what this server can do. 1 = `PROP_ACK`, 2 = `RECOVERY_SET`, 4 = `PING`.
 
 ### 0x03 REFUSE (down)
 
@@ -279,6 +279,28 @@ Fill it up with zeros to 240 bytes. A shorter request still works, but if you se
 
 `info_flags`: 1 = password, 2 = allowlist, 4 = AI traffic, 8 = sends client plugins, 16 = fatigue, 32 = fines, 64 = fuel, 128 =
 speed limiter. `server_mode`, picked by the host: 0 = none, 1 = freeroam, 2 = convoy, 3 = company, 4 = roleplay.
+
+### 0x0A PING (up)
+
+`ping_body`, 6 bytes, every two seconds on a server with flag 4 in `WELCOME`
+
+| Field | Type | |
+|---|---|---|
+| `time` | u32 | Your clock, comes back in `PONG` |
+| `ms` | u16 | The ping you measured last, 65535 if you have none yet |
+
+### 0x0B PONG (down)
+
+u32 `time` from your `PING`.
+
+### 0x0C PINGS (down)
+
+u8 count, then that many `ping_entry`, 4 bytes each. Comes every two seconds if you send `PING`, with everyone who has one.
+
+| Field | Type | |
+|---|---|---|
+| `player` | u16 | |
+| `ms` | u16 | What they measured themselves |
 
 ### 0x10 STATE (up, passed on)
 
