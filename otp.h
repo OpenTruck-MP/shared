@@ -66,7 +66,7 @@ enum type : uint8_t {
     PLAYER_ROLE = 0x42,    // s->c: header.player = who; role_body + role name. On join, on change, to late joiners, every 10 s
     // 0x50..0x5f: client management (docs/04 "Client update").
     CLIENT_UPDATE = 0x50,  // s->c (admin `update` command, sent 3x): check the update site now and install what is published,
-                           // swapping the core at once. Body: empty, or the build id the admin wants (UTF-8, <= MAX_BUILD_ID,
+                           // swapping the core at once (clients with automatic updates off only tell the player). Body: empty, or the build id the admin wants (UTF-8, <= MAX_BUILD_ID,
                            // informational). Clients from before this message ignore it (unknown types are dropped).
     // 0x60..0x6f: text chat (docs/04 "Chat"). Lines starting with '/' are commands, answered with CK_SYSTEM lines.
     CHAT_SEND = 0x60,      // c->s: chat_send_body + text (UTF-8, 1..MAX_CHAT). Resent until CHAT_ACK; the server drops repeats

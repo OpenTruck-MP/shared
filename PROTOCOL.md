@@ -500,7 +500,8 @@ u32 job id, 0 = all.
 
 ### 0x50 CLIENT_UPDATE (down)
 
-The host asks opentruck to look for an update. Empty, or a build id. Another program can ignore it.
+The host asks opentruck to look for an update. Empty, or a build id. The client only installs builds signed by us, never an
+older one, and with automatic updates off it just tells the player. Another program can ignore it.
 
 ### 0x60 CHAT_SEND (up)
 
