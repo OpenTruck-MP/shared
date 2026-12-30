@@ -12,6 +12,9 @@ constexpr uint16_t DEFAULT_PORT = 42870;
 constexpr const char *DEFAULT_SERVER = "play.opentruck.xyz";  // client: no `server` line in config.ini
 constexpr int MAX_PACKET = 1200;    // never send more (no IP fragmentation)
 constexpr int HEADER_SIZE = 12;
+// After a secure login (secure.h) every packet ends with u32 counter + u8 tag[16]. A body of MAX_BODY always leaves room for that.
+constexpr int SEAL_TAG_SIZE = 16, SEAL_SIZE = 4 + SEAL_TAG_SIZE;
+constexpr int MAX_BODY = MAX_PACKET - HEADER_SIZE - SEAL_SIZE;  // 1168
 constexpr int MAX_NAME = 32;
 constexpr uint32_t TIMEOUT_MS = 5000;  // silence after which a peer is dropped (both directions)
 constexpr uint16_t STATE_HZ = 20;      // default STATE rate (20 since 2026-10-16); a server can ask for another (WELCOME, TRAFFIC_OWNER bytes 4..5)
@@ -64,6 +67,11 @@ enum type : uint8_t {
                            // with a password adds u8 salt[AUTH_SALT_SIZE] (password.h; only to clients that sent JF_PASSWORD)
     AUTH_PROOF = 0x41,     // c->s: auth_proof_body: the player's public key + EdDSA signature over auth_message(challenge). When there
                            // was a salt and we have a password: then u8 proof[AUTH_PASSWORD_SIZE] (password.h)
+    // The secure login (secure.h), for a JOIN with JF_SECURE. These four are never sealed, except SPLIT.
+    SECURE_RETRY = 0x43,   // s->c: u8 cookie[COOKIE_SIZE]: send JOIN again with this in it. Shows that the client is at its address
+    SECURE_HELLO = 0x44,   // s->c: secure_hello_body: the server's keys and its signature. Again for every repeat of the JOIN
+    SECURE_AUTH = 0x45,    // c->s: u8 tag[SEAL_TAG_SIZE] + the encrypted secure_identity. Then WELCOME (or REFUSE), sealed
+    SPLIT = 0x46,          // both ways, sealed: split_head + a part of a packet that has no room for its seal
     PLAYER_ROLE = 0x42,    // s->c: header.player = who; role_body + role name. On join, on change, to late joiners, every 10 s
     // 0x50..0x5f: client management (docs/04 "Client update").
     CLIENT_UPDATE = 0x50,  // s->c (admin `update` command, sent 3x): check the update site now and install what is published,
@@ -127,6 +135,7 @@ struct rule_entry {        // RULES
 constexpr uint8_t MS_HIDDEN = 0x01, MS_COLOR = 0x02;  // hidden: no dot for this player; color: rgb instead of the default blue
 constexpr uint32_t MAP_RGB_DEFAULT = 0x2f80ff;      // the blue everyone's dot has without MS_COLOR
 constexpr int MAX_MAP_STYLES = (MAX_PACKET - HEADER_SIZE - 1) / (int)sizeof(map_style_entry);  // 197
+constexpr int SEND_MAP_STYLES = (MAX_BODY - 1) / (int)sizeof(map_style_entry);  // 194: what we put into one, see MAX_BODY
 constexpr int MAX_CHAT = 200;  // bytes of UTF-8 text in one chat line
 constexpr int MAX_BUILD_ID = 95;
 // REFUSE body: u8 refuse_reason, then optionally u8 len + text (UTF-8, <= MAX_SERVER_TEXT): the admin's reason for RF_BANNED /
@@ -149,12 +158,12 @@ struct header {
     uint16_t reserved;   // 0
 };
 struct join_body {       // JOIN, then char name[name_len] (UTF-8, 1..MAX_NAME), then (newer clients) u8 games::id_t; none = ATS,
-                         // then (newer clients) u8 join_flags
+                         // then (newer clients) u8 join_flags, then with JF_SECURE secure_join
     uint32_t nonce;      // random per client session; a JOIN with a known nonce from a new address keeps the old id
     uint16_t proto;      // = VERSION
     uint8_t name_len;
 };
-enum join_flags : uint8_t { JF_PASSWORD = 1 /* knows server passwords */ };
+enum join_flags : uint8_t { JF_PASSWORD = 1 /* knows server passwords */, JF_SECURE = 2 /* wants the secure login */ };
 struct welcome_body {    // WELCOME (header.player = your id)
     uint16_t state_hz;
     uint16_t timeout_ms;
@@ -284,6 +293,29 @@ struct auth_proof_body {  // AUTH_PROOF
     uint8_t key[AUTH_KEY_SIZE];
     uint8_t sig[AUTH_SIG_SIZE];
 };
+constexpr int COOKIE_SIZE = 16;
+struct secure_join {        // JOIN, after join_flags with JF_SECURE
+    uint8_t session_key[32];      // X25519, new for every login
+    uint8_t cookie[COOKIE_SIZE];  // from SECURE_RETRY, zeros before that
+};
+struct secure_hello_body {  // SECURE_HELLO. Newer servers may add to the end, the signature covers that too
+    uint8_t sig[AUTH_SIG_SIZE];         // with server_key, over the JOIN and everything after sig (secure.h)
+    uint8_t session_key[32];            // X25519, new for every login
+    uint8_t server_key[AUTH_KEY_SIZE];  // the server's lasting EdDSA key: clients remember it
+    uint8_t password_salt[AUTH_SALT_SIZE];
+    uint32_t password_kb;               // Argon2id memory for the password (password.h), 0 = the server has none
+    uint8_t password_passes;
+};
+struct secure_identity {    // SECURE_AUTH, encrypted
+    uint8_t key[AUTH_KEY_SIZE];
+    uint8_t sig[AUTH_SIG_SIZE];
+    uint8_t password[AUTH_PASSWORD_SIZE];  // password.h, zeros without a password
+};
+struct split_head {         // SPLIT, then the bytes of the packet (with its header, without a seal)
+    uint32_t id;            // the same in every part, another one for every packet
+    uint8_t part, parts;    // part 0..parts-1, parts <= MAX_SPLIT
+};
+constexpr int MAX_SPLIT = 2;
 struct role_body {        // PLAYER_ROLE, then char role[role_len] (UTF-8, 0..MAX_ROLE; empty = plain member, no role tag)
     uint32_t role_rgb;    // 0xRRGGBB, role tag colour
     uint32_t name_rgb;    // 0xRRGGBB name colour, or NAME_RGB_DEFAULT
@@ -345,6 +377,7 @@ struct traffic_handover_body {  // 11 bytes. Offer s->B: B, take car `car` of pl
     uint32_t new_car;    // done: the new owner's id for it; else 0
 };
 constexpr int MAX_TRAFFIC_LANES = (MAX_PACKET - HEADER_SIZE - 5) / 19;  // 62
+constexpr int SEND_TRAFFIC_LANES = (MAX_BODY - 5) / 19;  // 61: what we put into one, see MAX_BODY
 struct traffic_trailers_head {  // TRAFFIC_TRAILERS (with every TRAFFIC_STATE, same time_ms), then per car with trailers:
     uint32_t time_ms;           // u32 car, u8 n (1..MAX_TRAFFIC_TRAILERS), n x traffic_trailer_pose (first trailer first)
     uint8_t count;              // cars that follow
@@ -362,6 +395,7 @@ struct traffic_remove_head {  // TRAFFIC_REMOVE, then `count` x u32 car
 };
 constexpr int MAX_TRAFFIC_PATHS = 8, MAX_TRAFFIC_PATH = 160;
 constexpr int MAX_TRAFFIC_PER_PACKET = (MAX_PACKET - HEADER_SIZE - 5) / 30;  // 39
+constexpr int SEND_TRAFFIC_PER_PACKET = (MAX_BODY - 5) / 30;  // 38
 struct raycast_body {     // RAYCAST, 32 bytes
     uint32_t req;          // the server's request id, echoed
     double x, top, z;      // world metres: the ray starts at (x, top, z) and goes straight down
@@ -446,6 +480,10 @@ static_assert(sizeof(chat_send_body) == 5, "chat_send_body");
 static_assert(sizeof(chat_msg_body) == 18, "chat_msg_body");
 static_assert(sizeof(job_body) == 47, "job_body");
 static_assert(sizeof(auth_proof_body) == 96, "auth_proof_body");
+static_assert(sizeof(secure_join) == 48, "secure_join");
+static_assert(sizeof(secure_hello_body) == 149, "secure_hello_body");
+static_assert(sizeof(secure_identity) == 128, "secure_identity");
+static_assert(sizeof(split_head) == 6, "split_head");
 static_assert(sizeof(role_body) == 9, "role_body");
 static_assert(sizeof(traffic_create_body) == 6, "traffic_create_body");
 static_assert(sizeof(traffic_state_head) == 5, "traffic_state_head");

@@ -92,6 +92,9 @@ print(body[9:9 + name_len].decode(), f"{players}/{slots}")
    seconds of silence.
 6. Send `LEAVE` when you go. If you just stop, the others see you for another 5 seconds.
 
+These steps are the old login. It still works on most servers, but use the [secure login](#secure-login) if you can: hosts can turn
+the old one off.
+
 If the server goes quiet, join again with the same `nonce`. If it still knows you, you keep your id. From a new address you also
 have to answer a new `AUTH_CHALLENGE` with the same key. Until then the server keeps talking to the old one.
 
@@ -109,6 +112,47 @@ never send it, the server works it out.
 
 A host can turn keys off with `--auth optional`. Then you're in right after `WELCOME`.
 
+### Secure login
+
+In the old login your signature only covers the server's challenge. A bad server can pass on the challenge of another server and be
+you there, and nothing after the login is protected. The secure login fixes both. Both sides make a key for this one session, both
+sign everything that was said, and after that every packet has a tag.
+
+1. Send `JOIN` with flag 2 in `join_flags`, then `secure_join`: a new X25519 public key and a cookie of zeros.
+2. `SECURE_RETRY` brings a cookie. Send the same `JOIN` again with it.
+3. `SECURE_HELLO` brings the server's X25519 key, its lasting key and its signature. Check the signature. If you know this server from
+   before, check that the lasting key is still the same, and stop if it isn't.
+4. Send `SECURE_AUTH`. If nothing comes back, send the same bytes again.
+5. `WELCOME` comes sealed, like everything after it, and everything you send has to be sealed too. Now remember the server's key.
+
+An older server doesn't know the flag and answers with a plain `WELCOME`. Take that only from a server that never did a secure login
+with you. Somebody on the way could be hiding it.
+
+The hash is BLAKE2b everywhere, signatures are the same EdDSA as [player keys](#player-keys), `NUL` is one zero byte.
+
+- **Transcript** (64 bytes): the hash of `opentruck-secure-v1` NUL, the u16 length of your `JOIN` body, that body with the cookie as
+  zeros, and the `SECURE_HELLO` body after `sig`, all of it, also bytes you don't know.
+- The server signs `opentruck-secure-v1 server` NUL and the transcript. You sign `opentruck-secure-v1 client` NUL and the transcript.
+- **Secret** (64 bytes): the hash with the transcript as its key, over the X25519 result, your X25519 key and the server's. Stop if the
+  X25519 result is all zeros.
+- **A key for something** (32 bytes): the hash with the secret as its key, over the name of the key, NUL, and for the packet keys 64
+  more bytes: the hash of the transcript and the whole `SECURE_AUTH` body.
+- The key named `client auth` encrypts `SECURE_AUTH` with XChaCha20-Poly1305 (Monocypher's `crypto_aead_lock`), a nonce of zeros and the
+  transcript as additional data. Use it once.
+- `client to server` and `server to client` are the packet keys.
+
+**Sealed packets** end with 20 more bytes: a u32 counter and a 16 byte tag. The counter starts at 1 and goes up by one with every packet
+to the other side, also for repeats. The tag is the one `crypto_aead_lock` makes for an empty text, with the packet and the counter as
+additional data. The nonce is the counter, then 20 zeros. Drop a packet with a wrong tag, and one whose counter you had already.
+Packets overtake each other, so keep track of the last 2048 counters instead of only the newest. After 4294967295 packets, join again.
+
+The packets are protected against changes and fakes, but they aren't encrypted.
+
+A sealed packet still has at most 1200 bytes, which leaves 1168 for the body. The server has to pass on fuller ones from players with the
+old login. Those come in two `SPLIT` messages.
+
+Once a player key did a secure login on a server, that server refuses the old login for it.
+
 ### Passwords
 
 A server with a password sets flag 1 in `INFO`. To join it:
@@ -119,8 +163,13 @@ A server with a password sets flag 1 in `INFO`. To join it:
 - Take BLAKE2b with that key and a 32 byte result over `opentruck-password-v1`, the challenge and your public key. Put it after the
   signature in `AUTH_PROOF`.
 
+With the secure login, the salt, the KB and the passes are in `SECURE_HELLO`, and the first 32 bytes of the transcript take the place of
+the challenge. The result goes into `SECURE_AUTH`. Refuse less than 8192 KB, and more than you want to spend.
+
 A password is 1 to 64 plain ASCII characters. Five wrong ones close the server to your address for ten minutes. The password only
-guards joining. Nothing in this protocol is encrypted.
+guards joining. Only `SECURE_AUTH` is encrypted, nothing else in this protocol is.
+
+Whoever sees the old login with a password can try out passwords at home. With the secure login only the server itself can.
 
 ## Every message
 
@@ -128,7 +177,7 @@ guards joining. Nothing in this protocol is encrypted.
 
 ### 0x01 JOIN (up)
 
-`join_body`, 7 bytes, then the name, then newer: u8 game, u8 `join_flags`
+`join_body`, 7 bytes, then the name, then newer: u8 game, u8 `join_flags`, with flag 2 `secure_join`
 
 | Field | Type | |
 |---|---|---|
@@ -137,7 +186,14 @@ guards joining. Nothing in this protocol is encrypted.
 | `name_len` | u8 | 1 to 32 bytes, no control characters |
 
 Game: 0 = American Truck Simulator, 1 = Euro Truck Simulator 2, missing = 0. It has to match the server's. `join_flags`: 1 = I can
-do passwords.
+do passwords, 2 = [secure login](#secure-login).
+
+`secure_join`, 48 bytes:
+
+| Field | Type | |
+|---|---|---|
+| `session_key` | u8[32] | X25519 public key, new for every login |
+| `cookie` | u8[16] | From `SECURE_RETRY`, zeros before that |
 
 ### 0x02 WELCOME (down)
 
@@ -377,7 +433,7 @@ Only the traffic owner may send this and the other `TRAFFIC_` messages, see `TRA
 ### 0x1A TRAFFIC_STATE (up, passed on)
 
 `traffic_state_head`, 5 bytes, then `count` times `traffic_car`, then newer: u16 how many AI cars your game has. Ten times a second,
-up to 39 cars per packet.
+up to 39 cars per packet, 38 in a secure session.
 
 | Field | Type | |
 |---|---|---|
@@ -423,7 +479,7 @@ Where the cars are on the road, twice a second. Only when everyone shares traffi
 | Field | Type | |
 |---|---|---|
 | `time_ms` | u32 | The same clock as `TRAFFIC_STATE` |
-| `count` | u8 | 62 at most |
+| `count` | u8 | 62 at most, 61 in a secure session |
 
 `traffic_lane_car`, 19 bytes
 
@@ -512,6 +568,45 @@ u32 job id, 0 = all.
 | `role_rgb` | u32 | |
 | `name_rgb` | u32 | 0xFFFFFFFF = normal |
 | `role_len` | u8 | 0 to 24, 0 = no role |
+
+### 0x43 SECURE_RETRY (down)
+
+A 16 byte cookie for your next `JOIN`. It works for about a minute and only from your address. See [Secure login](#secure-login).
+
+### 0x44 SECURE_HELLO (down)
+
+`secure_hello_body`, 149 bytes, newer servers may send more
+
+| Field | Type | |
+|---|---|---|
+| `sig` | u8[64] | |
+| `session_key` | u8[32] | X25519 public key, new for every login |
+| `server_key` | u8[32] | The server's lasting public key |
+| `password_salt` | u8[16] | |
+| `password_kb` | u32 | 0 = no password |
+| `password_passes` | u8 | |
+
+### 0x45 SECURE_AUTH (up)
+
+A 16 byte tag, then the encrypted `secure_identity`, 128 bytes:
+
+| Field | Type | |
+|---|---|---|
+| `key` | u8[32] | Your public key |
+| `sig` | u8[64] | |
+| `password` | u8[32] | The [proof](#passwords), zeros without a password |
+
+### 0x46 SPLIT (both)
+
+`split_head`, 6 bytes, then that part of the packet, starting with its header
+
+| Field | Type | |
+|---|---|---|
+| `id` | u32 | The same in both parts, another one for every packet |
+| `part` | u8 | 0 or 1 |
+| `parts` | u8 | 2 |
+
+Only in secure sessions. The packet has no seal of its own, the two messages have.
 
 ### 0x50 CLIENT_UPDATE (down)
 
