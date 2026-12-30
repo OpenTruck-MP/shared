@@ -126,7 +126,7 @@ struct rule_entry {        // RULES
 #pragma pack(pop)
 constexpr uint8_t MS_HIDDEN = 0x01, MS_COLOR = 0x02;  // hidden: no dot for this player; color: rgb instead of the default blue
 constexpr uint32_t MAP_RGB_DEFAULT = 0x2f80ff;      // the blue everyone's dot has without MS_COLOR
-constexpr int MAX_MAP_STYLES =(MAX_PACKET - HEADER_SIZE - 1) / (int)sizeof(map_style_entry);  // 169
+constexpr int MAX_MAP_STYLES = (MAX_PACKET - HEADER_SIZE - 1) / (int)sizeof(map_style_entry);  // 197
 constexpr int MAX_CHAT = 200;  // bytes of UTF-8 text in one chat line
 constexpr int MAX_BUILD_ID = 95;
 // REFUSE body: u8 refuse_reason, then optionally u8 len + text (UTF-8, <= MAX_SERVER_TEXT): the admin's reason for RF_BANNED /
@@ -469,6 +469,17 @@ static_assert(sizeof(info_body) == 9, "info_body");
 static_assert(sizeof(trailer_pose) == 40, "trailer_pose");
 static_assert(sizeof(state_extras) == 5, "state_extras");
 static_assert(sizeof(acc_head) == 8, "acc_head");
+static_assert(sizeof(state_drive) == 16, "state_drive");
+static_assert(sizeof(prop_attach) == 32, "prop_attach");
+static_assert(sizeof(prop_remove_body) == 4, "prop_remove_body");
+static_assert(sizeof(layout_body) == 2, "layout_body");
+static_assert(sizeof(info_req_body) == 4, "info_req_body");
+static_assert(sizeof(raycast_body) == 32, "raycast_body");
+static_assert(sizeof(raycast_hit_body) == 25, "raycast_hit_body");
+static_assert(sizeof(map_style_entry) == 6, "map_style_entry");
+static_assert(sizeof(rule_entry) == 3, "rule_entry");
+static_assert(sizeof(ghost_head) == 2, "ghost_head");
+static_assert(MAX_MAP_STYLES == 197, "MAX_MAP_STYLES");
 
 inline int write_header(uint8_t *packet, uint8_t type, uint32_t seq, uint16_t player) {
     header head = {MAGIC, VERSION, type, seq, player, 0};
