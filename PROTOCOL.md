@@ -206,7 +206,10 @@ the challenge. The result goes into `SECURE_AUTH`. Refuse less than 8192 KB, and
 A password is 1 to 64 plain ASCII characters. Five wrong ones close the server to your address for ten minutes. The password only
 guards joining. Only `SECURE_AUTH` is encrypted, nothing else in this protocol is.
 
-Whoever sees the old login with a password can try out passwords at home. With the secure login only the server itself can.
+A proof of 32 zeros is the same as none: you get the refusal, but it doesn't count as a wrong password.
+
+Whoever sees the old login with a password can try out passwords at home. With the secure login only the server itself can. The
+opentruck client sends a proof with the secure login only.
 
 ## Every message
 
