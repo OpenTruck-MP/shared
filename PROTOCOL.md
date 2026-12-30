@@ -373,7 +373,8 @@ at most and the list has at most 128. The first one is the truck or trailer itse
 | `n` | cargo | How many models |
 | `d` | cargo | Three sizes in metres |
 
-Send it when you join, on a change, and every 5 seconds. A list with anything else in it is refused, and after three different bad ones
+Send it when you join, on a change, and every 5 seconds. Older servers take 24 packets at once and then 3 a second, so send a list
+that's longer than that more slowly instead of in one go. A list with anything else in it is refused, and after three different bad ones
 you're kicked. Unknown keys are fine.
 
 ### 0x12 WORLD_TIME (both)
