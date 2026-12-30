@@ -153,6 +153,30 @@ old login. Those come in two `SPLIT` messages.
 
 Once a player key did a secure login on a server, that server refuses the old login for it.
 
+### Recovery key
+
+A player key can get lost or stolen. A recovery key is a second key pair that says which player key is the right one. The player keeps
+a code for it on paper. Their PC only keeps the signed statement, so a stolen PC or player key can't make another one.
+
+- **Code**: 20 random bytes in Crockford's base32, 32 digits. Then 4 check digits: BLAKE2b with 4 bytes as the result and the text
+  `check` as its key, over the 20 bytes, and the lowest 5 bits of each byte. Shown in groups of four.
+- **Recovery key**: the EdDSA key pair for a seed of 32 bytes, BLAKE2b with the 20 bytes as its key over `opentruck-recovery-code-v1` NUL.
+- **Statement**: the recovery key signs `opentruck-recovery-v1` NUL, the public player key and a u64 unix time.
+
+Send the statement as `RECOVERY_SET` after every secure login on a server that has flag 2 in `WELCOME`. The server does one of these:
+
+- It knows no recovery key for you: it remembers this one.
+- It knows this one for you: nothing changes.
+- It knows it for another player: your key takes over their account, with the roles, money, bans and everything else. The old key gets
+  refused from then on. Join again.
+- It knows another recovery key for you: nothing changes. The host decides.
+
+A statement has to be newer than the last one the server took, so an old key can't come back. A server only lets go of an account by
+itself when it has known the recovery key for 14 days (the host can change that). Before that the host has to allow it, because a thief
+could have been the first to send one. If two different ones come in that time, it's always up to the host.
+
+For everyone else the key id of an account stays the first one.
+
 ### Passwords
 
 A server with a password sets flag 1 in `INFO`. To join it:
@@ -205,7 +229,7 @@ do passwords, 2 = [secure login](#secure-login).
 | `timeout_ms` | u16 | Silence after which you're gone |
 | `max_players` | u8 | |
 
-Then newer: u32 of what this server can do. 1 = `PROP_ACK`.
+Then newer: u32 of what this server can do. 1 = `PROP_ACK`, 2 = `RECOVERY_SET`.
 
 ### 0x03 REFUSE (down)
 
@@ -607,6 +631,23 @@ A 16 byte tag, then the encrypted `secure_identity`, 128 bytes:
 | `parts` | u8 | 2 |
 
 Only in secure sessions. The packet has no seal of its own, the two messages have.
+
+### 0x47 RECOVERY_SET (up)
+
+`recovery_set_body`, 104 bytes. See [Recovery key](#recovery-key).
+
+| Field | Type | |
+|---|---|---|
+| `recovery_key` | u8[32] | The public one |
+| `made` | u64 | Unix time |
+| `sig` | u8[64] | |
+
+Send it again until you get `RECOVERY_STATE`. The server answers at most twice a second.
+
+### 0x48 RECOVERY_STATE (down)
+
+u8 state. 1 = this is your recovery key here, 2 = you have another one here, 3 = your key has the account now, join again, 4 = the host has
+to allow it, 5 = older than the last statement, or more than a day in the future.
 
 ### 0x50 CLIENT_UPDATE (down)
 
