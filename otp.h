@@ -59,8 +59,10 @@ enum type : uint8_t {
     JOB_POST = 0x30,       // s->c: job_body, on post, to late joiners and every 10 s (clients ignore jobs they already have)
     JOB_REMOVE = 0x31,     // s->c: u32 job id (0 = all): stop tagging it (the offer itself stays in the market)
     // 0x40..0x4f: player keys and roles (docs/04 "Player keys and roles").
-    AUTH_CHALLENGE = 0x40, // s->c: u8 challenge[AUTH_CHALLENGE_SIZE], right after WELCOME (and again until AUTH_PROOF arrives)
-    AUTH_PROOF = 0x41,     // c->s: auth_proof_body: the player's public key + EdDSA signature over auth_message(challenge)
+    AUTH_CHALLENGE = 0x40, // s->c: u8 challenge[AUTH_CHALLENGE_SIZE], right after WELCOME (and again until AUTH_PROOF arrives). A server
+                           // with a password adds u8 salt[AUTH_SALT_SIZE] (password.h; only to clients that sent JF_PASSWORD)
+    AUTH_PROOF = 0x41,     // c->s: auth_proof_body: the player's public key + EdDSA signature over auth_message(challenge). When there
+                           // was a salt and we have a password: then u8 proof[AUTH_PASSWORD_SIZE] (password.h)
     PLAYER_ROLE = 0x42,    // s->c: header.player = who; role_body + role name. On join, on change, to late joiners, every 10 s
     // 0x50..0x5f: client management (docs/04 "Client update").
     CLIENT_UPDATE = 0x50,  // s->c (admin `update` command, sent 3x): check the update site now and install what is published,
@@ -110,10 +112,11 @@ constexpr int MAX_MAP_STYLES =(MAX_PACKET - HEADER_SIZE - 1) / (int)sizeof(map_s
 constexpr int MAX_CHAT = 200;  // bytes of UTF-8 text in one chat line
 constexpr int MAX_BUILD_ID = 95;
 // REFUSE body: u8 refuse_reason, then optionally u8 len + text (UTF-8, <= MAX_SERVER_TEXT): the admin's reason for RF_BANNED /
-// RF_KICKED. PLAYER_REMOVE body: u8 remove_reason, then the same optional u8 len + text for RM_KICKED / RM_BANNED.
+// RF_KICKED, or what to tell them for RF_PASSWORD. PLAYER_REMOVE body: u8 remove_reason, then the same optional u8 len + text for RM_KICKED / RM_BANNED.
 // Older readers only look at the first byte.
 enum refuse_reason : uint8_t { RF_VERSION = 1, RF_FULL = 2, RF_NAME = 3, RF_BANNED = 4, RF_KICKED = 5 /* rejoin too soon */,
-                               RF_GAME = 6 /* the server runs the other game (games.h) */ };
+                               RF_GAME = 6 /* the server runs the other game (games.h) */,
+                               RF_PASSWORD = 7 /* none sent, wrong, or too many tries; only to clients that sent JF_PASSWORD */ };
 enum remove_reason : uint8_t { RM_LEFT = 0, RM_TIMEOUT = 1, RM_REPLACED = 2, RM_SHUTDOWN = 3, RM_KICKED = 4, RM_BANNED = 5 };
 constexpr uint32_t KICK_REJOIN_MS = 60000;  // a kicked client's JOINs (same nonce or address) are refused (RF_KICKED) this long
 enum state_flags : uint8_t { SF_PAUSED = 1, SF_TRAILER = 2, SF_VALID = 4, SF_EXTRAS = 8, SF_DRIVE = 16 };
@@ -127,11 +130,13 @@ struct header {
     uint16_t player;     // c->s: own id (0 before WELCOME); s->c: the player the message is about
     uint16_t reserved;   // 0
 };
-struct join_body {       // JOIN, then char name[name_len] (UTF-8, 1..MAX_NAME), then (newer clients) u8 games::id_t; none = ATS
+struct join_body {       // JOIN, then char name[name_len] (UTF-8, 1..MAX_NAME), then (newer clients) u8 games::id_t; none = ATS,
+                         // then (newer clients) u8 join_flags
     uint32_t nonce;      // random per client session; a JOIN with a known nonce from a new address keeps the old id
     uint16_t proto;      // = VERSION
     uint8_t name_len;
 };
+enum join_flags : uint8_t { JF_PASSWORD = 1 /* knows server passwords */ };
 struct welcome_body {    // WELCOME (header.player = your id)
     uint16_t state_hz;
     uint16_t timeout_ms;
@@ -141,12 +146,13 @@ struct info_req_body {   // INFO_REQ
     uint32_t token;      // echoed in INFO (match replies to queries)
 };
 struct info_body {       // INFO, then char name[name_len] (UTF-8, 0..MAX_SERVER_NAME), then (newer servers) u8 games::id_t;
-                         // none = ATS
+                         // none = ATS, then (newer servers) u8 info_flags
     uint32_t token;
     uint16_t proto;      // server's protocol version (= VERSION to be joinable)
     uint8_t players, max_players;
     uint8_t name_len;
 };
+enum info_flags : uint8_t { IF_PASSWORD = 1 /* needs a password */ };
 constexpr int MAX_SERVER_NAME = 64;
 struct state_body {      // STATE, 73 bytes; + trailer_pose when flags & SF_TRAILER
     uint32_t time_ms;    // sender clock (interpolation timeline)
@@ -232,6 +238,7 @@ constexpr int MAX_LAYOUT_NAME = 32, MAX_SERVER_TEXT = 200;
 // (%LOCALAPPDATA%\opentruck\identity.key). The server sends a random challenge; the client signs AUTH_DOMAIN || challenge. The player's id on every
 // server is key_id = first 8 bytes of BLAKE2b-256(public key), shown as 16 hex digits (roles file, bans).
 constexpr int AUTH_CHALLENGE_SIZE = 32, AUTH_KEY_SIZE = 32, AUTH_SIG_SIZE = 64;
+constexpr int AUTH_SALT_SIZE = 16, AUTH_PASSWORD_SIZE = 32;  // server password: password.h
 constexpr char AUTH_DOMAIN[] = "opentruck-auth-v1";  // without the NUL
 constexpr int AUTH_MESSAGE_SIZE = (int)sizeof AUTH_DOMAIN - 1 + AUTH_CHALLENGE_SIZE;
 // The bytes the player key signs (client) and the server checks the signature against: AUTH_DOMAIN without its NUL, then

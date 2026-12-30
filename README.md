@@ -8,6 +8,7 @@ The files the [client](https://github.com/OpenTruck-MP/client) and [server](http
 - `otvalid.h`: the checks on what players send
 - `games.h`: what's different between ATS and ETS2
 - `hex.h`: hex helpers
+- `password.h`: the server password check
 - `plugin_client_api.h`, `plugin_msg.h`: the client plugin API and plugin messages
 - `cmake/git_rev.cmake`: writes the build id
 - `tools/`: scripts that download Luau, LuaBridge3 and Monocypher (they go into the repo that has this one as a submodule)
