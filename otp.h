@@ -130,6 +130,11 @@ enum type : uint8_t {
     PLUGIN_MSG = 0x83,      // both ways: a client plugin <-> its own server plugin (ot.net). Body and reliability:
                             // common/plugin_msg.h (u8 id_len, id, u32 stream, u32 mid, u16 len, value). Resent until acked
     PLUGIN_ACK = 0x84,      // both ways: u8 id_len, id, u32 stream, u32 mid of a PLUGIN_MSG the other side took
+    // The F2 pages of server plugins (menu_page.h, docs/18 "Menus"). Only with a server that has FT_MENUS
+    MENU_MSG = 0x88,        // both ways: the body of a PLUGIN_MSG, the value is a part of a menu_page.h message. Resent until acked
+    MENU_ACK = 0x89,        // both ways: the body of a PLUGIN_ACK
+    MENU_HELLO = 0x8a,      // c->s: u32 session, random, a new one whenever the client has no pages: it shows them. Every second until the
+                            // answer, then every 10 s. s->c: u32 session, u32 epoch
 };
 #pragma pack(push, 1)
 struct zones_head {        // ZONES
@@ -232,7 +237,8 @@ struct welcome_body {    // WELCOME (header.player = your id)
 enum feature : uint32_t { FT_PROP_ACK = 1, FT_RECOVERY = 2 /* takes RECOVERY_SET */, FT_PING = 4 /* answers PING */,
                           FT_DEVICE = 8 /* takes DEVICE, roles only count on PCs the host allowed */,
                           FT_TRAILERS = 16 /* takes ACCESSORIES of a second and third trailer */,
-                          FT_JOBS = 32 /* takes JOB_REPORT */ };  // what this server can do that older ones can't
+                          FT_JOBS = 32 /* takes JOB_REPORT */,
+                          FT_MENUS = 64 /* takes MENU_HELLO */ };  // what this server can do that older ones can't
 struct ping_body {       // PING
     uint32_t time;       // the client's own clock, comes back in PONG
     uint16_t ms;         // what it measured last, NO_PING before the first answer

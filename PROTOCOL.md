@@ -264,7 +264,7 @@ do passwords, 2 = [secure login](#secure-login), 4 = with 2: I can encrypt the p
 | `timeout_ms` | u16 | Silence after which you're gone |
 | `max_players` | u8 | |
 
-Then newer: u32 of what this server can do. 1 = `PROP_ACK`, 2 = `RECOVERY_SET`, 4 = `PING`.
+Then newer: u32 of what this server can do. 1 = `PROP_ACK`, 2 = `RECOVERY_SET`, 4 = `PING`, 64 = `MENU_HELLO`.
 
 ### 0x03 REFUSE (down)
 
@@ -1010,6 +1010,47 @@ A value starts with a u8: 0 = nil, 1 = false, 2 = true, 3 = f64, 4 = text (u16 l
 ### 0x84 PLUGIN_ACK (both)
 
 u8 length and plugin id, u32 stream, u32 number of the message that arrived.
+
+### 0x88 MENU_MSG (both)
+
+Pages that server plugins put in the player's menu, and what the player does on them. Only with a server that has 64 in its features.
+The body and the resending are those of `PLUGIN_MSG`, with its own streams and numbers, but the value is a piece of a message: u16 message
+number, u16 piece number from 0, u8 1 for the last piece, then up to 900 bytes. Put together, the message starts with a u8:
+
+- 1 = show a page (down): u32 epoch, u32 version, the page. It replaces the plugin's page that's there.
+- 2 = take the plugin's page away (down): u32 epoch
+- 3 = the plugin would like to open the menu on its page (down): u32 epoch
+- 4 = the player did something (up): u32 version of the page, the event
+
+Text here is a u16 length and UTF-8. `menu_page.h` has the limits and reads and writes all of it.
+
+The page: title, u8 1 = forget what the player typed, u16 count, then each item: u8 type, u8 flags, u8 style, text id, text, then
+
+| Type | | |
+|---|---|---|
+| 0 text, 1 button, 7 line | nothing more | |
+| 2 text field | text value, text hint, u16 most bytes | |
+| 3 number | f64 value, lowest, highest, step | |
+| 4 choice | text value, text hint, u16 count, count x { text id, text } | |
+| 5 switch | f64 0 or 1 | |
+| 6 list | text hint for when it's empty, u16 count, count x { text id, text, text detail, text button, u8 1 = button off } | |
+
+Flags: 1 = send a change right away, 2 = off, 4 = on the line of the one before, 8 = a list with a search field. Style: 0 plain, 1 title,
+2 dim, 3 good, 4 bad, 5 warning, 6 accent.
+
+The event: u8 0 = pressed, 1 = changed, text item id, text row id, u16 count, count x { text item id, text value, f64 value }: every field of
+the page. The server checks it against the page it sent.
+
+### 0x89 MENU_ACK (both)
+
+Like `PLUGIN_ACK`, for a `MENU_MSG`.
+
+### 0x8a MENU_HELLO (both)
+
+Up: u32 session. Says that you show menu pages. Pick a random number, and a new one when you've lost the pages. Every second until the
+answer, then every 10 seconds.
+
+Down: u32 session, u32 epoch. Drop your pages when the epoch is a new one, here or in a `MENU_MSG`. The server sends them again.
 
 ## Limits
 
