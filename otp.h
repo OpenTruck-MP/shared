@@ -67,6 +67,10 @@ enum type : uint8_t {
     JOB_LIST = 0x32,       // s->c, with the 10 s repeat: u16 count + count x u32 id: all jobs this player has. A tagged one that's missing in two
                            // lists in a row is gone, its JOB_REMOVE got lost. Not sent with more than MAX_JOB_LIST
     JOB_REMOVE = 0x31,     // s->c: u32 job id (0 = all): stop tagging it (the offer itself stays in the market)
+    JOB_REPORT = 0x33,     // c->s: job_report_body: the player's job now, or that they delivered or cancelled one. Only to a server with
+                           // FT_JOBS. One at a time, resent until its JOB_REPORT_ACK
+    JOB_REPORT_ACK = 0x34, // s->c: u32 seq of a JOB_REPORT
+    GPS_SET = 0x35,        // s->c: gps_set_body (a plugin's p:setGps). Sent 3 times, the same seq. Older clients drop it
     // 0x40..0x4f: player keys and roles (docs/04 "Player keys and roles").
     AUTH_CHALLENGE = 0x40, // s->c: u8 challenge[AUTH_CHALLENGE_SIZE], right after WELCOME (and again until AUTH_PROOF arrives). A server
                            // with a password adds u8 salt[AUTH_SALT_SIZE] (password.h; only to clients that sent JF_PASSWORD)
@@ -225,7 +229,8 @@ struct welcome_body {    // WELCOME (header.player = your id)
 };                       // then (newer servers) u32 features (FT_*)
 enum feature : uint32_t { FT_PROP_ACK = 1, FT_RECOVERY = 2 /* takes RECOVERY_SET */, FT_PING = 4 /* answers PING */,
                           FT_DEVICE = 8 /* takes DEVICE, roles only count on PCs the host allowed */,
-                          FT_TRAILERS = 16 /* takes ACCESSORIES of a second and third trailer */ };  // what this server can do that older ones can't
+                          FT_TRAILERS = 16 /* takes ACCESSORIES of a second and third trailer */,
+                          FT_JOBS = 32 /* takes JOB_REPORT */ };  // what this server can do that older ones can't
 struct ping_body {       // PING
     uint32_t time;       // the client's own clock, comes back in PONG
     uint16_t ms;         // what it measured last, NO_PING before the first answer
@@ -497,7 +502,23 @@ struct job_body {         // JOB_POST, 47 bytes. Names are SCS tokens (see token
     uint64_t src_company, src_city, dst_company, dst_city, cargo;
     uint16_t hours;        // offer lifetime in game hours, applied when a client puts the job in
     uint8_t urgency;       // job_offer_data urgency 0..2
+};                         // then (newer servers) u32: what the server pays on top, 0 = nothing
+enum job_report_kind : uint8_t { JR_NONE = 0 /* no job now */, JR_ACTIVE = 1 /* on this one */, JR_DELIVERED = 2, JR_CANCELLED = 3 };
+struct job_report_body {  // JOB_REPORT, 62 bytes
+    uint32_t seq;         // goes up by one, starts from the clock
+    uint8_t kind;         // job_report_kind
+    uint64_t src_company, src_city, dst_company, dst_city, cargo;  // tokens like in job_body, 0 with JR_NONE
+    float km;             // JR_ACTIVE: planned, JR_DELIVERED: driven
+    int64_t money;        // the game's own: JR_ACTIVE what it will pay, JR_DELIVERED what it paid, JR_CANCELLED the penalty
+    float damage;         // JR_DELIVERED: the cargo's, 0..1
+    uint8_t loaded;       // JR_ACTIVE: 1 = the cargo is on the trailer
 };
+struct gps_set_body {     // GPS_SET, 21 bytes
+    uint32_t seq;         // other than the last one = new
+    uint8_t on;           // 1 = route to x/z, 0 = clear the route
+    double x, z;
+};
+static_assert(sizeof(job_report_body) == 62 && sizeof(gps_set_body) == 21, "packed");
 struct chat_send_body {    // CHAT_SEND, then char text[len]
     uint32_t cid;          // the sender's own line id, increasing (seeded from its clock, so it keeps rising across core reloads)
     uint8_t len;           // 1..MAX_CHAT

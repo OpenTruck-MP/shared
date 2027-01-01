@@ -622,6 +622,8 @@ A repeated offer means your answer got lost: say done again with the same number
 | `hours` | u16 | How long it's on offer, in game hours |
 | `urgency` | u8 | 0 to 2 |
 
+Then a u32, what the server pays on top of the game's own pay. Older servers don't send it.
+
 ### 0x31 JOB_REMOVE (down)
 
 u32 job id, 0 = all.
@@ -630,6 +632,40 @@ u32 job id, 0 = all.
 
 u16 count, then a u32 id for each job you can have, together with the repeat every 10 seconds. A job of yours that's missing in two
 lists in a row is gone, you missed the `JOB_REMOVE`. A server with more than 291 jobs doesn't send it.
+
+### 0x33 JOB_REPORT (up)
+
+`job_report_body`, 62 bytes. Only when `WELCOME` has flag 32. Send the job you're on when you join and when it changes, and every
+delivered or cancelled one. One at a time, again every second until its `JOB_REPORT_ACK`.
+
+| Field | Type | |
+|---|---|---|
+| `seq` | u32 | Goes up by one with each report. Start from the clock, the server skips numbers it had |
+| `kind` | u8 | 0 = no job now, 1 = on this one, 2 = delivered, 3 = cancelled |
+| `src_company` | u64 | Token, like the next four. All 0 without a job |
+| `src_city` | u64 | |
+| `dst_company` | u64 | |
+| `dst_city` | u64 | |
+| `cargo` | u64 | |
+| `km` | f32 | Planned, or driven when it's delivered |
+| `money` | i64 | The game's own pay, or the penalty when it's cancelled |
+| `damage` | f32 | Of the cargo when it's delivered, 0 to 1 |
+| `loaded` | u8 | 1 = the cargo is on the trailer |
+
+### 0x34 JOB_REPORT_ACK (down)
+
+u32 `seq` of the report.
+
+### 0x35 GPS_SET (down)
+
+`gps_set_body`, 21 bytes, sent three times.
+
+| Field | Type | |
+|---|---|---|
+| `seq` | u32 | The same as last time = you have it already |
+| `on` | u8 | 1 = set the GPS to this place, 0 = clear the route |
+| `x` | f64 | |
+| `z` | f64 | |
 
 ### 0x40 AUTH_CHALLENGE (down)
 
