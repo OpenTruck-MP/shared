@@ -3,7 +3,7 @@
 // of that key, the challenge and its own player key. The key is slow to make on purpose (Argon2id): somebody who has that answer
 // can only guess, and every guess costs that much. In the old login that's everyone who can see the join, for 8 MB a guess. The
 // secure login (secure.h) encrypts the answer for the server and uses 64 MB. On the first join that can be somebody who takes the
-// server's place, its key isn't known yet. Needs monocypher. Joining is what it protects, not the game traffic.
+// server's place, its key isn't known yet. Needs monocypher. The password only protects joining, the game traffic has its own keys.
 #pragma once
 #include <stdint.h>
 #include <string.h>

@@ -78,7 +78,7 @@ enum type : uint8_t {
                            // was a salt and we have a password: then u8 proof[AUTH_PASSWORD_SIZE] (password.h)
     // The secure login (secure.h), for a JOIN with JF_SECURE. These four are never sealed, except SPLIT.
     SECURE_RETRY = 0x43,   // s->c: u8 cookie[COOKIE_SIZE]: send JOIN again with this in it. Shows that the client is at its address
-    SECURE_HELLO = 0x44,   // s->c: secure_hello_body: the server's keys and its signature. Again for every repeat of the JOIN
+    SECURE_HELLO = 0x44,   // s->c: secure_hello_body + u8 hello_flags: the server's keys and signature. Again for every repeat of the JOIN
     SECURE_AUTH = 0x45,    // c->s: u8 tag[SEAL_TAG_SIZE] + the encrypted secure_identity. Then WELCOME (or REFUSE), sealed
     SPLIT = 0x46,          // both ways, sealed: split_head + a part of a packet that has no room for its seal
     RECOVERY_SET = 0x47,   // c->s: recovery_set_body (recovery.h): the player's recovery key vouches for the key they logged in with. Only
@@ -221,7 +221,8 @@ struct join_body {       // JOIN, then char name[name_len] (UTF-8, 1..MAX_NAME),
     uint16_t proto;      // = VERSION
     uint8_t name_len;
 };
-enum join_flags : uint8_t { JF_PASSWORD = 1 /* knows server passwords */, JF_SECURE = 2 /* wants the secure login */ };
+enum join_flags : uint8_t { JF_PASSWORD = 1 /* knows server passwords */, JF_SECURE = 2 /* wants the secure login */,
+                            JF_ENCRYPT = 4 /* with JF_SECURE: can encrypt the packets after it */ };
 struct welcome_body {    // WELCOME (header.player = your id)
     uint16_t state_hz;
     uint16_t timeout_ms;
@@ -380,7 +381,8 @@ struct secure_hello_body {  // SECURE_HELLO. Newer servers may add to the end, t
     uint8_t password_salt[AUTH_SALT_SIZE];
     uint32_t password_kb;               // Argon2id memory for the password (password.h), 0 = the server has none
     uint8_t password_passes;
-};
+};                          // then (newer servers) u8 hello_flags
+enum hello_flags : uint8_t { HF_ENCRYPT = 1 /* the packets after this login are encrypted. Only to clients that sent JF_ENCRYPT */ };
 struct secure_identity {    // SECURE_AUTH, encrypted
     uint8_t key[AUTH_KEY_SIZE];
     uint8_t sig[AUTH_SIG_SIZE];

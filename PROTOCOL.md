@@ -116,12 +116,13 @@ A host can turn keys off with `--auth optional`. Then you're in right after `WEL
 
 In the old login your signature only covers the server's challenge. A bad server can pass on the challenge of another server and be
 you there, and nothing after the login is protected. The secure login fixes both. Both sides make a key for this one session, both
-sign everything that was said, and after that every packet has a tag.
+sign everything that was said, and after that every packet is encrypted and has a tag.
 
-1. Send `JOIN` with flag 2 in `join_flags`, then `secure_join`: a new X25519 public key and a cookie of zeros.
+1. Send `JOIN` with flags 2 and 4 in `join_flags`, then `secure_join`: a new X25519 public key and a cookie of zeros.
 2. `SECURE_RETRY` brings a cookie. Send the same `JOIN` again with it.
 3. `SECURE_HELLO` brings the server's X25519 key, its lasting key and its signature. Check the signature. If you know this server from
-   before, check that the lasting key is still the same, and stop if it isn't.
+   before, check that the lasting key is still the same, and stop if it isn't. Flag 1 in `hello_flags` says that the packets after the
+   login are encrypted.
 4. Send `SECURE_AUTH`. If no `WELCOME` comes back, send the same bytes again, always without a tag, even if you could already open other packets.
 5. `WELCOME` comes sealed, like everything after it, and everything you send has to be sealed too. Now remember the server's key.
 
@@ -146,11 +147,20 @@ The hash is BLAKE2b everywhere, signatures are the same EdDSA as [player keys](#
 - `client to server` and `server to client` are the packet keys.
 
 **Sealed packets** end with 20 more bytes: a u32 counter and a 16 byte tag. The counter starts at 1 and goes up by one with every packet
-to the other side, also for repeats. The tag is the one `crypto_aead_lock` makes for an empty text, with the packet and the counter as
-additional data. The nonce is the counter, then 20 zeros. Drop a packet with a wrong tag, and one whose counter you had already.
-Packets overtake each other, so keep track of the last 2048 counters instead of only the newest. After 4294967295 packets, join again.
+to the other side, also for repeats. The nonce is the counter, then 20 zeros.
 
-The packets are protected against changes and fakes, but they aren't encrypted.
+- **Encrypted**: `crypto_aead_lock` encrypts everything between the header and the counter, and makes the tag. The additional data is the
+  header and the counter, 16 bytes.
+- **Not encrypted**: the tag is the one for an empty text, with the packet and the counter as additional data.
+
+It's encrypted when you sent flag 4 in `join_flags` and the server answered with flag 1 in `hello_flags`. Without `hello_flags` it's an
+older server that can't. Both sides signed both flags, so nobody on the way can turn it off.
+
+Drop a packet with a wrong tag, and one whose counter you had already. Packets overtake each other, so keep track of the last 2048
+counters instead of only the newest. After 4294967295 packets, join again.
+
+Anybody on the way still sees your `JOIN` with your name, the header of each packet with its type, and how big it is. The server reads
+everything, chat too. What it passes on to players with the old login isn't encrypted on the way to them.
 
 A sealed packet still has at most 1200 bytes, which leaves 1168 for the body. The server has to pass on fuller ones from players with the
 old login. Those come in two `SPLIT` messages.
@@ -211,7 +221,7 @@ With the secure login, the salt, the KB and the passes are in `SECURE_HELLO`, an
 the challenge. The result goes into `SECURE_AUTH`. Servers ask for 65536 KB and 3 passes. Refuse less KB, and more than you want to spend.
 
 A password is 1 to 64 plain ASCII characters. Five wrong ones close the server to your address for ten minutes. The password only
-guards joining. Only `SECURE_AUTH` is encrypted, nothing else in this protocol is.
+guards joining. It has nothing to do with the encryption of the packets.
 
 A proof of 32 zeros is the same as none: you get the refusal, but it doesn't count as a wrong password.
 
@@ -235,7 +245,7 @@ login only.
 | `name_len` | u8 | 1 to 32 bytes, no control characters |
 
 Game: 0 = American Truck Simulator, 1 = Euro Truck Simulator 2, missing = 0. It has to match the server's. `join_flags`: 1 = I can
-do passwords, 2 = [secure login](#secure-login).
+do passwords, 2 = [secure login](#secure-login), 4 = with 2: I can encrypt the packets after it.
 
 `secure_join`, 48 bytes:
 
@@ -706,6 +716,8 @@ A 16 byte cookie for your next `JOIN`. It works for about a minute and only from
 | `password_salt` | u8[16] | |
 | `password_kb` | u32 | 0 = no password |
 | `password_passes` | u8 | |
+
+Then newer: u8 `hello_flags`. 1 = the packets after this login are encrypted, only if you sent flag 4 in `join_flags`.
 
 ### 0x45 SECURE_AUTH (up)
 

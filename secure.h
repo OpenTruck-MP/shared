@@ -7,8 +7,8 @@
 // Both signatures cover both session keys and the server's lasting key. A server that passes on another server's hello gets a
 // signature that is only good for that other server, and never learns the session keys.
 //
-// After that each packet ends with a counter and a tag. The packets aren't encrypted, only protected against changes, fakes and
-// repeats.
+// After that each packet ends with a counter and a tag against changes, fakes and repeats, and everything after its header is
+// encrypted. Both sides say in 1 and 2 that they can do that. With one that can't the packets only get the counter and the tag.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -51,6 +51,7 @@ struct replay_window {
 struct session {
     traffic_key out, in;
     replay_window replay;
+    bool encrypted = false;
 };
 
 // 1 and 2 as both sides saw them. join: the whole JOIN body, with the cookie taken as zeros (it changes between repeats).
@@ -138,8 +139,14 @@ inline bool open_auth(const uint8_t master[HASH], const uint8_t both[HASH], cons
     return crypto_eddsa_check(out->sig, out->key, text, sizeof text) == 0;
 }
 
-// The keys for the packets. auth: the SECURE_AUTH body, so they also depend on who logged in.
-inline void start(const uint8_t master[HASH], const uint8_t both[HASH], const uint8_t *auth, int auth_len, bool we_are_server, session *out) {
+// Did the server say the packets will be encrypted? hello: the whole SECURE_HELLO body, after hello_ok().
+inline bool hello_encrypts(const uint8_t *hello, int hello_len) {
+    constexpr int AT = (int)sizeof(otp::secure_hello_body);
+    return hello_len > AT && (hello[AT] & otp::HF_ENCRYPT);
+}
+// The keys for the packets. auth: the SECURE_AUTH body, so they also depend on who logged in. encrypted: what both agreed on.
+inline void start(const uint8_t master[HASH], const uint8_t both[HASH], const uint8_t *auth, int auth_len, bool we_are_server, bool encrypted,
+                  session *out) {
     uint8_t all[HASH];
     crypto_blake2b_ctx hash;
     crypto_blake2b_init(&hash, HASH);
@@ -147,34 +154,50 @@ inline void start(const uint8_t master[HASH], const uint8_t both[HASH], const ui
     crypto_blake2b_update(&hash, auth, (size_t)auth_len);
     crypto_blake2b_final(&hash, all);
     *out = session();
+    out->encrypted = encrypted;
     derive(master, "client to server", all, HASH, we_are_server ? out->in.key : out->out.key);
     derive(master, "server to client", all, HASH, we_are_server ? out->out.key : out->in.key);
 }
 
-inline void packet_tag(const uint8_t key[KEY], uint32_t counter, const uint8_t *packet, int len, uint8_t tag[otp::SEAL_TAG_SIZE]) {
-    uint8_t nonce[24] = {(uint8_t)counter, (uint8_t)(counter >> 8), (uint8_t)(counter >> 16), (uint8_t)(counter >> 24)};
-    crypto_aead_lock(nullptr, tag, key, nonce, packet, (size_t)len, nullptr, 0);
-}
-// Adds the counter and tag: `packet` needs SEAL_SIZE bytes of room after len. The new length, 0 = out of counters (after 4
-// billion packets, the session has to start again; a counter must never be used twice). One thread per session: two at the same time
-// could get the same counter.
+// What a packet is sealed with. The nonce is the counter, and the key only lives for one login and one direction. The header and the
+// counter stay readable, but the tag covers them. Without encryption it covers the whole packet, as additional data to an empty text.
+struct packet_seal {
+    uint8_t nonce[24] = {}, readable[otp::MAX_PACKET + 4];
+    size_t readable_len;
+    int text_at, text_len;
+    packet_seal(bool encrypted, uint32_t counter, const uint8_t *packet, int len) {
+        uint8_t count[4] = {(uint8_t)counter, (uint8_t)(counter >> 8), (uint8_t)(counter >> 16), (uint8_t)(counter >> 24)};
+        text_at = encrypted ? otp::HEADER_SIZE : len;
+        text_len = len - text_at;
+        memcpy(nonce, count, 4);
+        memcpy(readable, packet, (size_t)text_at);
+        memcpy(readable + text_at, count, 4);
+        readable_len = (size_t)text_at + 4;
+    }
+};
+// Encrypts the packet where it is and adds the counter and tag: `packet` needs SEAL_SIZE bytes of room after len. The new length,
+// 0 = too short or long, or out of counters (after 4 billion packets, the session has to start again; a counter must never be used
+// twice). One thread per session: two at the same time could get the same counter.
 inline int seal(session &s, uint8_t *packet, int len) {
-    if (s.out.next > 0xffffffffull) return 0;
+    if (len < otp::HEADER_SIZE || len > otp::MAX_PACKET - otp::SEAL_SIZE || s.out.next > 0xffffffffull) return 0;
     uint32_t counter = (uint32_t)s.out.next++;
-    memcpy(packet + len, &counter, 4);
-    packet_tag(s.out.key, counter, packet, len + 4, packet + len + 4);
+    packet_seal with(s.encrypted, counter, packet, len);
+    uint8_t *text = packet + with.text_at;
+    crypto_aead_lock(text, packet + len + 4, s.out.key, with.nonce, with.readable, with.readable_len, text, (size_t)with.text_len);
+    memcpy(packet + len, with.readable + with.text_at, 4);
     return len + otp::SEAL_SIZE;
 }
-// Checks and takes off counter and tag. The length without them, 0 = fake, changed or a repeat.
-inline int open(session &s, const uint8_t *packet, int len) {
+// Checks and takes off counter and tag, and decrypts the packet where it is. The length without them, 0 = fake, changed or a repeat,
+// then the packet is as it was.
+inline int open(session &s, uint8_t *packet, int len) {
     if (len < otp::HEADER_SIZE + otp::SEAL_SIZE || len > otp::MAX_PACKET) return 0;
-    uint32_t counter;
-    uint8_t tag[otp::SEAL_TAG_SIZE];
     int inner = len - otp::SEAL_SIZE;
-    memcpy(&counter, packet + inner, 4);
+    const uint8_t *count = packet + inner;
+    uint32_t counter = count[0] | count[1] << 8 | count[2] << 16 | (uint32_t)count[3] << 24;
     if (!s.replay.fresh(counter)) return 0;
-    packet_tag(s.in.key, counter, packet, inner + 4, tag);
-    if (crypto_verify16(tag, packet + inner + 4)) return 0;
+    packet_seal with(s.encrypted, counter, packet, inner);
+    uint8_t *text = packet + with.text_at;
+    if (crypto_aead_unlock(text, packet + inner + 4, s.in.key, with.nonce, with.readable, with.readable_len, text, (size_t)with.text_len)) return 0;
     s.replay.mark(counter);
     return inner;
 }
