@@ -859,6 +859,20 @@ itself. Use it to get to the next zone, later versions can put more at the end.
 | `z` | f32 | |
 | `r` | f32 | Its radius in metres |
 
+### 0x7A ZONE_LABEL (down)
+
+The label of the zone you're in, to show it when driving in. `zone_label_head`, 3 bytes, then the text. In more than one zone with a
+label it's the smallest one. It comes on a change and every 5 seconds, from the first time you were in such a zone. It covers
+the host's zones and those of plugins.
+
+`zone_label_head`, 3 bytes
+
+| Field | Type | |
+|---|---|---|
+| `flags` | u8 | 1 = players in it drive through each other |
+| `limit_kmh` | u8 | Its speed limit, 20 to 200 km/h, 0 = none |
+| `len` | u8 | Bytes of text, 48 at most. 0 = you aren't in a zone with a label |
+
 ### 0x80 PLUGIN_MANIFEST (down)
 
 The client plugins this server has. `manifest_head`, 5 bytes, then `count` times `manifest_entry` with its three texts

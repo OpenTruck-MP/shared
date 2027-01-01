@@ -113,6 +113,8 @@ enum type : uint8_t {
     ZONES = 0x78,          // s->c: zones_head + count x { u8 size, zone_entry, name, corners x { f32 x, f32 z } }: the host's zones, for the maps.
                            // In pages: a list counts once all pages of its version are here. All of them on join and on a change, then
                            // one page now and then. A server that never had a zone sends nothing. Older clients drop it.
+    ZONE_LABEL = 0x7A,     // s->c: zone_label_head + text[len]: the label of the zone this player is in, the smallest one with a label. len 0 =
+                           // in none. On a change and every 5 s. A server sends nothing until they were in one. Older clients drop it.
     // 0x80..0x8f: client plugins (docs/18 "Client plugins", Plugins-Plan.md phase 2). Only source travels, never bytecode.
     PLUGIN_MANIFEST = 0x80, // s->c: manifest_head + count x { manifest_entry, id, name, version }. On join, on change and
                             // every 5 s. count 0 = the server has none (unload them). Older clients drop it.
@@ -138,6 +140,12 @@ struct zone_entry {        // `size` in front of it counts everything after itse
 #pragma pack(pop)
 constexpr uint8_t ZF_GHOST = 0x01;  // players in it drive through each other
 constexpr int MAX_ZONES = 200, MAX_ZONE_NAME = 24, MAX_ZONE_CORNERS = 24;
+struct zone_label_head {   // ZONE_LABEL
+    uint8_t flags;         // ZF_* of that zone
+    uint8_t limit_kmh;     // its speed limit, 0 = none
+    uint8_t len;           // <= MAX_ZONE_LABEL bytes of UTF-8 follow
+};
+constexpr int MAX_ZONE_LABEL = 48;
 static_assert(sizeof(zone_entry) + MAX_ZONE_NAME + MAX_ZONE_CORNERS * 8 <= 255, "a zone's size must fit u8");
 struct ghost_head {        // GHOST
     uint8_t owned;         // 0 = no server policy (the ids are ignored), 1 = the server's list rules
