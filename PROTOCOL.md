@@ -125,8 +125,12 @@ sign everything that was said, and after that every packet has a tag.
 4. Send `SECURE_AUTH`. If no `WELCOME` comes back, send the same bytes again, always without a tag, even if you could already open other packets.
 5. `WELCOME` comes sealed, like everything after it, and everything you send has to be sealed too. Now remember the server's key.
 
-An older server doesn't know the flag and answers with a plain `WELCOME`. Take that only from a server that never did a secure login
-with you. Somebody on the way could be hiding it.
+An older server doesn't know the flag and answers with a plain `WELCOME`. Never take that from a server that did a secure login with
+you: somebody on the way could be hiding it. With any other server ask the player first, and remember the answer for that server. Who
+signs an old challenge for a bad server lets it in on other servers that still have the old login. The opentruck client calls it an
+"Old server" and asks once.
+
+For the same reason never answer an `AUTH_CHALLENGE` in a secure session, sealed or not. A server never sends one there.
 
 The hash is BLAKE2b everywhere, signatures are the same EdDSA as [player keys](#player-keys), `NUL` is one zero byte.
 
@@ -177,6 +181,9 @@ could have been the first to send one. If two different ones come in that time, 
 
 For everyone else the key id of an account stays the first one.
 
+The recovery key is the same on every server, so hosts who compare notes can see that two accounts are the same person. So is the
+player key.
+
 ### Device key
 
 A role is only as safe as the player key, and that's a file people can copy. With `--staff-devices on` a role counts for nothing until the
@@ -201,15 +208,17 @@ A server with a password sets flag 1 in `INFO`. To join it:
   signature in `AUTH_PROOF`.
 
 With the secure login, the salt, the KB and the passes are in `SECURE_HELLO`, and the first 32 bytes of the transcript take the place of
-the challenge. The result goes into `SECURE_AUTH`. Refuse less than 8192 KB, and more than you want to spend.
+the challenge. The result goes into `SECURE_AUTH`. Servers ask for 65536 KB and 3 passes. Refuse less KB, and more than you want to spend.
 
 A password is 1 to 64 plain ASCII characters. Five wrong ones close the server to your address for ten minutes. The password only
 guards joining. Only `SECURE_AUTH` is encrypted, nothing else in this protocol is.
 
 A proof of 32 zeros is the same as none: you get the refusal, but it doesn't count as a wrong password.
 
-Whoever sees the old login with a password can try out passwords at home. With the secure login only the server itself can. The
-opentruck client sends a proof with the secure login only.
+Whoever sees the old login with a password can try out passwords at home. With the secure login only the server you log in to can. Once
+you know a server's key that's the real one. On your first join it could be somebody who takes its place, so compare the key with the
+host if that matters to you, and don't use a password that you have somewhere else. The opentruck client sends a proof with the secure
+login only.
 
 ## Every message
 

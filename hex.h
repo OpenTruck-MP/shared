@@ -12,18 +12,8 @@ namespace hex {
 inline void encode(const uint8_t *data, size_t len, char *out) {
     for (size_t i = 0; i < len; i++) snprintf(out + 2 * i, 3, "%02x", data[i]);
 }
-// len bytes from 2 * len digits, each pair read with sscanf "%2x" (so a pair like " f" also passes). Key files and
-// ot_sign arguments have always been read this way.
+// len bytes from 2 * len digits. False at the first character that isn't one, so a text that is too short is never read past its end.
 inline bool decode(const char *text, size_t len, uint8_t *out) {
-    for (size_t i = 0; i < len; i++) {
-        unsigned byte;
-        if (sscanf(text + 2 * i, "%2x", &byte) != 1) return false;
-        out[i] = (uint8_t)byte;
-    }
-    return true;
-}
-// Same, but all 2 * len characters must be hex digits (the built-in release key).
-inline bool decode_strict(const char *text, size_t len, uint8_t *out) {
     for (size_t i = 0; i < len; i++) {
         unsigned byte;
         if (!isxdigit((unsigned char)text[2 * i]) || !isxdigit((unsigned char)text[2 * i + 1]) ||

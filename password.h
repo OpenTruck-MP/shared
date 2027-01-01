@@ -2,7 +2,8 @@
 // server sends a random salt with its challenge, both sides make a key from password + salt, and the client answers with a hash
 // of that key, the challenge and its own player key. The key is slow to make on purpose (Argon2id): somebody who has that answer
 // can only guess, and every guess costs that much. In the old login that's everyone who can see the join, for 8 MB a guess. The
-// secure login (secure.h) encrypts the answer and uses 64 MB. Needs monocypher. Joining is what it protects, not the game traffic.
+// secure login (secure.h) encrypts the answer for the server and uses 64 MB. On the first join that can be somebody who takes the
+// server's place, its key isn't known yet. Needs monocypher. Joining is what it protects, not the game traffic.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -17,7 +18,7 @@ namespace password {
 constexpr int KEY_SIZE = 32, MAX_LENGTH = 64;
 constexpr uint32_t OLD_KB = 8192, OLD_PASSES = 3;                  // AUTH_PROOF
 constexpr uint32_t SECURE_KB = 65536, SECURE_PASSES = 3;           // what our servers ask for in SECURE_HELLO
-constexpr uint32_t MIN_KB = 8192, MAX_KB = 262144, MAX_PASSES = 10;  // clients refuse anything else
+constexpr uint32_t MIN_KB = SECURE_KB, MAX_KB = 262144, MAX_PASSES = 10;  // clients refuse anything else
 constexpr char DOMAIN_TEXT[] = "opentruck-password-v1";  // without the NUL
 
 // Plain ASCII only: the same text has to give the same bytes on every PC, whatever its language.
@@ -27,8 +28,7 @@ inline bool text_ok(const std::string &text) {
         if (c < ' ' || c > '~') return false;
     return true;
 }
-inline void make_key(const std::string &text, const uint8_t salt[otp::AUTH_SALT_SIZE], uint8_t key[KEY_SIZE], uint32_t kb = OLD_KB,
-                     uint32_t passes = OLD_PASSES) {
+inline void make_key(const std::string &text, const uint8_t salt[otp::AUTH_SALT_SIZE], uint8_t key[KEY_SIZE], uint32_t kb, uint32_t passes) {
     crypto_argon2_config config = {};
     config.algorithm = CRYPTO_ARGON2_ID;
     config.nb_blocks = kb;

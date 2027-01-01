@@ -133,6 +133,7 @@ inline bool open_auth(const uint8_t master[HASH], const uint8_t both[HASH], cons
     crypto_wipe(key, sizeof key);
     if (bad) return false;
     memcpy(out, plain, sizeof *out);
+    crypto_wipe(plain, sizeof plain);  // the proof of the password is in there
     signed_text(CLIENT_SIGNS, both, text);
     return crypto_eddsa_check(out->sig, out->key, text, sizeof text) == 0;
 }
@@ -155,7 +156,8 @@ inline void packet_tag(const uint8_t key[KEY], uint32_t counter, const uint8_t *
     crypto_aead_lock(nullptr, tag, key, nonce, packet, (size_t)len, nullptr, 0);
 }
 // Adds the counter and tag: `packet` needs SEAL_SIZE bytes of room after len. The new length, 0 = out of counters (after 4
-// billion packets, the session has to start again; a counter must never be used twice).
+// billion packets, the session has to start again; a counter must never be used twice). One thread per session: two at the same time
+// could get the same counter.
 inline int seal(session &s, uint8_t *packet, int len) {
     if (s.out.next > 0xffffffffull) return 0;
     uint32_t counter = (uint32_t)s.out.next++;
