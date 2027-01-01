@@ -448,12 +448,14 @@ enum traffic_remove_flags : uint8_t { TR_ALL = 1 };
 enum traffic_mode : uint8_t { TM_LOCAL = 0, TM_OFF = 1 };  // TRAFFIC_OWNER byte 2 (absent = an older server: no opinion)
 // TRAFFIC_OWNER byte 6 (absent = an older server): TF_SHARED = --traffic shared: every player sends its own cars (not only the
 // owner), and clients use convoy's spawn rule against every remote player (docs/09 "Authority").
-enum traffic_flags : uint8_t { TF_SHARED = 1 };
+// TF_HANDOVER_PAUSE = --handover-pause: a paused player keeps sending its AI cars where they stand, others take them over.
+enum traffic_flags : uint8_t { TF_SHARED = 1, TF_HANDOVER_PAUSE = 2 };
 // c->s TRAFFIC_OWNER byte 0: TC_SHARED = this client keeps a clock per owner and can draw several owners' cars. The server
 // relays the traffic of players other than the owner only to such clients.
 // TC_HANDOVER = it adopts cars offered to it and gives its own cars away (TRAFFIC_LANE / TRAFFIC_HANDOVER); the server hands
 // a car over only between two such clients (`traffic handover off` clears the bit).
-enum traffic_caps : uint8_t { TC_SHARED = 1, TC_HANDOVER = 2 };
+// TC_HANDOVER_PAUSE = it can also give cars away while its game is paused (TF_HANDOVER_PAUSE).
+enum traffic_caps : uint8_t { TC_SHARED = 1, TC_HANDOVER = 2, TC_HANDOVER_PAUSE = 4 };
 struct traffic_lane_head {    // TRAFFIC_LANE, then `count` x traffic_lane_car
     uint32_t time_ms;    // owner clock, the same one as TRAFFIC_STATE's
     uint8_t count;
@@ -467,7 +469,8 @@ struct traffic_lane_car {     // 19 bytes: the game's wire lane field (docs/09 "
 };
 enum traffic_handover_op : uint8_t { TH_OFFER = 0, TH_DONE = 1, TH_REFUSED = 2 };
 struct traffic_handover_body {  // 11 bytes. Offer s->B: B, take car `car` of player `from`. Done B->s (relayed with
-                                // header.player = B): it is B's car `new_car` now. Refused B->s: it stays with `from`
+                                // header.player = B): it is B's car `new_car` now. Refused B->s: it stays with `from`;
+                                // s->`from` while it is paused: nobody can take this one, stop sending it
     uint8_t op;          // traffic_handover_op
     uint16_t from;       // the old owner
     uint32_t car;        // its id at the old owner
