@@ -761,6 +761,23 @@ then one every 1.5 seconds.
 
 u32 `cid` of the line that arrived. You also get it for a line the server refused, and a chat line that says why.
 
+### 0x63 COMMANDS (down)
+
+The commands this player may use in the chat, so the game can fill them in while they type. It comes when they join and when it
+changes, for example with their role. After that one page every 15 seconds. `commands_head`, 7 bytes, then `count` lines
+
+| Field | Type | |
+|---|---|---|
+| `version` | u32 | Changes with the list |
+| `page` | u8 | From 0 to `pages` - 1 |
+| `pages` | u8 | 16 at most |
+| `count` | u8 | Lines in this page |
+
+Each line is a u8 length and its text, without the `/`. A list counts once you have all pages of its `version`. There are two kinds of lines:
+
+- `group kick <player>`, a tab, then what it does. `<name>` has to be there, `[name]` doesn't, `on|off` is one of the two
+- `<zone>`, then a tab and a name, as often as needed: what can go where a command says `<zone>`
+
 ### 0x70 GHOST (down)
 
 `ghost_head`, 2 bytes, then `count` times u16 player id

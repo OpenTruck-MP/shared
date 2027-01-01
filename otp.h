@@ -92,6 +92,9 @@ enum type : uint8_t {
     CHAT_SEND = 0x60,      // c->s: chat_send_body + text (UTF-8, 1..MAX_CHAT). Resent until CHAT_ACK; the server drops repeats
     CHAT_MSG = 0x61,       // s->c: chat_msg_body + name + role + text. header.player = sender (0 = server/system). Sent twice
     CHAT_ACK = 0x62,       // s->c: u32 cid of a CHAT_SEND the server took (also when it refused it: the reply says why)
+    COMMANDS = 0x63,       // s->c: commands_head + count x { u8 len, text[len] }: the /commands this player may use, to fill them in while typing.
+                           // "usage\thelp" each, or "<zone>\tname\tname": what fits there. In pages like ZONES. On join, on a change, then
+                           // one page every 15 s. Older clients drop it.
     // 0x70..0x7f: server policies a plugin can own (docs/18 "World")
     GHOST = 0x70,          // s->c: ghost_head + count x u16 player ids, on change and every 5 s. owned 0 = the client's own
                            // `rvghost auto` (ghost paused players); 1 = the server decides: a remote is a ghost here while
@@ -137,7 +140,13 @@ struct zone_entry {        // `size` in front of it counts everything after itse
     uint8_t limit_kmh;     // speed limit in it, 20..200, 0 = none. In more than one zone the lowest counts, also against RULE_SPEED_LIMIT
     float x, z, r;         // the circle, or one around all corners
 };
+struct commands_head {     // COMMANDS
+    uint32_t version;      // changes with the list
+    uint8_t page, pages;   // page 0..pages-1, 16 pages at most
+    uint8_t count;         // lines in this page
+};
 #pragma pack(pop)
+static_assert(sizeof(commands_head) == 7, "commands_head");
 constexpr uint8_t ZF_GHOST = 0x01;  // players in it drive through each other
 constexpr int MAX_ZONES = 200, MAX_ZONE_NAME = 24, MAX_ZONE_CORNERS = 24;
 struct zone_label_head {   // ZONE_LABEL
