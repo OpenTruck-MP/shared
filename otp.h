@@ -179,6 +179,7 @@ enum rule_id : uint8_t {
     RULE_SPEED_LIMIT = 4,      // the truck's speed limiter: km/h, 0 = no limiter
     RULE_TRAFFIC_DENSITY = 5,  // the game's own setting for how much AI traffic there is, 0..10
     RULE_ZONE_LIMIT = 6,       // only for this player: the speed limit where they are now, 20..200 km/h (a plugin's zone)
+    RULE_GAME_JOBS = 7,        // 0: the game's job lists only show this server's jobs, 1: all of them
 };
 #pragma pack(push, 1)
 struct rule_entry {        // RULES

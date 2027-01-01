@@ -896,7 +896,7 @@ change.
 
 | Field | Type | |
 |---|---|---|
-| `id` | u8 | 1 = fatigue, 2 = fines, 3 = fuel (0 or 1 each), 4 = speed limiter in km/h, 0 = off, 5 = traffic amount, 0 to 10, 6 = speed limit where you are now, 20 to 200 km/h. The lowest limit counts |
+| `id` | u8 | 1 = fatigue, 2 = fines, 3 = fuel (0 or 1 each), 4 = speed limiter in km/h, 0 = off, 5 = traffic amount, 0 to 10, 6 = speed limit where you are now, 20 to 200 km/h. The lowest limit counts. 7 = the game's own job offers, 0 = the lists only show this server's jobs |
 | `value` | u16 | |
 
 ### 0x79 MAP_STYLE_MORE (down)
