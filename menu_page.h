@@ -19,7 +19,7 @@
 namespace menu_page {
 constexpr size_t MAX_PAGE = 24000, MAX_EVENT = 8000, PART = 900;  // bytes
 constexpr size_t MAX_ITEMS = 100, MAX_OPTIONS = 600;              // options and rows: of the whole page
-constexpr size_t MAX_ID = 64, MAX_TITLE = 32, MAX_LABEL = 120, MAX_TEXT = 1000, MAX_INPUT = 300;
+constexpr size_t MAX_ID = 64, MAX_TITLE = 32, MAX_LABEL = 120, MAX_TEXT = 1000, MAX_INPUT_TEXT = 300;
 constexpr double MAX_NUMBER = 1e12;
 
 enum message : uint8_t { MM_SHOW = 1, MM_HIDE, MM_OPEN, MM_EVENT };
@@ -95,7 +95,7 @@ inline const char *check(const item &i) {
     if (!text_ok(i.text, i.type == TEXT ? MAX_TEXT : MAX_LABEL, i.type == TEXT)) return i.type == TEXT ? "text: 1000 bytes at most" : "text or label: one line of 120 bytes at most";
     if (!text_ok(i.hint, MAX_LABEL)) return "hint: one line of 120 bytes at most";
     if (!number_ok(i.number) || !number_ok(i.lo) || !number_ok(i.hi) || !number_ok(i.step) || i.lo > i.hi || i.step < 0) return "value, min, max or step is not a usable number";
-    if (i.max < 1 || i.max > MAX_INPUT) return "max: 1 to 300";
+    if (i.max < 1 || i.max > MAX_INPUT_TEXT) return "max: 1 to 300";
     if (!text_ok(i.value, i.type == INPUT ? i.max : MAX_ID)) return "value: too long, or not text";
     if (i.type != SELECT && i.type != LIST && !i.options.empty()) return "only a select has options, and only a list has rows";
     for (size_t k = 0; k < i.options.size(); k++) {
@@ -226,7 +226,7 @@ inline bool read(reader &r, event *e) {
     for (size_t n = 0; n < count && r.ok; n++) {
         field f;
         f.id = r.text(), f.text = r.text(), f.number = r.f64();
-        if (!text_ok(f.id, MAX_ID) || !text_ok(f.text, MAX_INPUT) || !number_ok(f.number)) return false;
+        if (!text_ok(f.id, MAX_ID) || !text_ok(f.text, MAX_INPUT_TEXT) || !number_ok(f.number)) return false;
         e->fields.push_back(std::move(f));
     }
     return r.done() && text_ok(e->id, MAX_ID) && text_ok(e->row, MAX_ID);
